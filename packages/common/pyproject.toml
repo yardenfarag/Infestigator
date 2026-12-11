@@ -1,0 +1,16 @@
+[project]
+name = "infestigator-common"
+version = "0.1.0"
+description = "Code every Infestigator service shares: boundary errors, JSON logging, correlation IDs."
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "infestigator-contracts",
+    "structlog>=26.1.0",
+]
+
+[tool.uv.sources]
+infestigator-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14.0"]
+build-backend = "uv_build"
