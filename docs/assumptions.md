@@ -31,7 +31,7 @@ Things this project takes for granted, and limits of its data. Update when one s
 - Development happens on Windows 11 with Docker Desktop and 15.8 GB of RAM, of which Docker gets
   7.7 GB. Measured on 2026-12-11: the eight infrastructure containers use about 2.3 GB. Other
   projects' containers running at the same time share that 7.7 GB.
-- The development machine runs Avast Antivirus with HTTPS scanning, which re-signs HTTPS traffic
-  with its own certificate. Tools on Windows can be told to trust it (`UV_SYSTEM_CERTS=1` for uv).
-  Containers cannot, so on this machine HTTPS calls from inside containers fail until that is
-  resolved. GitHub Actions is not affected.
+- The development machine runs Avast Antivirus. Its HTTPS scanning re-signs HTTPS traffic with its
+  own certificate, including traffic from containers, which breaks image builds and outgoing HTTPS
+  calls from containers. It is turned off on this machine (2026-12-11). If certificate errors come
+  back, check that setting first.
