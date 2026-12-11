@@ -1,0 +1,74 @@
+# Runs on every pull request and on every push to main.
+# A pull request should only be merged when all of these steps pass.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to the same branch cancels the run that is still going for the old commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no moving "v10" tag, so the exact release is named.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.14"
+
+      # --locked fails if uv.lock does not match the pyproject.toml files.
+      - name: Install dependencies
+        run: uv sync --locked --all-packages
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy
+
+      - name: Check exported JSON Schemas are up to date
+        run: uv run python scripts/export_schemas.py --check
+
+      # Includes the integration tests. GitHub's runners have Docker, so testcontainers can
+      # start a real Redis for them.
+      - name: Test
+        run: uv run pytest
+
+      - name: Check the compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+      # Builds the gateway image and starts it with Redis. --wait only returns successfully when
+      # the gateway's health check passes, so this proves the image really runs.
+      - name: Build and start the gateway container
+        run: docker compose up -d --build --wait --wait-timeout 180 gateway
+
+      - name: Call the gateway
+        run: |
+          curl --fail --silent --show-error --max-time 10 -i http://localhost:8000/readyz
+          curl --fail --silent --show-error --max-time 10 -i http://localhost:8000/api/v1/ping
+
+      - name: Show container logs if something failed
+        if: failure()
+        run: docker compose logs --tail 100
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down --volumes

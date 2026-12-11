@@ -1,0 +1,55 @@
+[project]
+name = "infestigator"
+version = "0.1.0"
+description = "Parasite mystery game on a production-style healthcare backend."
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+# The root is only a container for the workspace: it has no code of its own to build.
+[tool.uv]
+package = false
+
+# Every folder under packages/ and services/ is one installable Python package.
+# `uv sync --all-packages` installs all of them into one shared virtual environment.
+[tool.uv.workspace]
+members = ["packages/*", "services/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# E/F/W: style and real errors. I: import order. B: likely bugs. UP: modern syntax.
+# D: docstrings (our rule: every module, class and function has one). SIM: simplifications.
+# ASYNC: async mistakes such as blocking calls. PT: pytest style. RUF: ruff's own checks.
+select = ["E", "F", "W", "I", "B", "UP", "D", "SIM", "ASYNC", "PT", "RUF"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+files = [
+    "packages/contracts/src",
+    "packages/common/src",
+    "services/gateway/src",
+    "scripts",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "services"]
+addopts = "--import-mode=importlib --strict-markers -ra"
+markers = [
+    "integration: needs Docker; starts real infrastructure with testcontainers",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "testcontainers[redis]>=4.15.0",
+]

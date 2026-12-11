@@ -21,9 +21,17 @@ Things this project takes for granted, and limits of its data. Update when one s
 ## Players
 
 - Sessions are anonymous. There are no accounts and no personal data about players.
+- The gateway rate-limits by the client's IP address as seen on the connection. Behind a reverse
+  proxy or load balancer every request would appear to come from the proxy, so a deployment would
+  need to read the client address from a trusted forwarding header instead.
 
 ## Environment
 
 - The GitHub repository is public.
-- Development happens on Windows 11 with Docker Desktop and 15.8 GB of RAM. The full stack has not
-  been measured yet.
+- Development happens on Windows 11 with Docker Desktop and 15.8 GB of RAM, of which Docker gets
+  7.7 GB. Measured on 2026-12-11: the eight infrastructure containers use about 2.3 GB. Other
+  projects' containers running at the same time share that 7.7 GB.
+- The development machine runs Avast Antivirus. Its HTTPS scanning re-signs HTTPS traffic with its
+  own certificate, including traffic from containers, which breaks image builds and outgoing HTTPS
+  calls from containers. It is turned off on this machine (2026-12-11). If certificate errors come
+  back, check that setting first.

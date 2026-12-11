@@ -1,0 +1,187 @@
+# The whole Infestigator stack.
+#
+# Do not run this file directly. It is included by compose.yaml in the repository root, so
+# `docker compose up` works from there, and every relative path below starts at the root.
+#
+# Every ${VARIABLE} comes from the .env file in the repository root (copy .env.example to .env).
+# `${NAME:?message}` makes compose stop with that message when the variable is missing, so the
+# values live in one place and nothing runs on a silent default.
+
+name: infestigator
+
+services:
+  # --- Infrastructure -------------------------------------------------------------------------
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      - "${POSTGRES_PORT:?set POSTGRES_PORT in .env}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # $$ passes a literal $ to the container, so the variable is read there, not by compose.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:8.6-alpine
+    ports:
+      - "${REDIS_PORT:?set REDIS_PORT in .env}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  rabbitmq:
+    # The "management" image adds the web UI (port 15672) and a Prometheus metrics endpoint (15692).
+    image: rabbitmq:4.4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "${RABBITMQ_PORT:?set RABBITMQ_PORT in .env}:5672"
+      - "${RABBITMQ_UI_PORT:?set RABBITMQ_UI_PORT in .env}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  temporal:
+    # The Temporal dev server: server and web UI in one container, data saved to one file.
+    image: temporalio/temporal:1.10.2
+    command:
+      - server
+      - start-dev
+      - --ip=0.0.0.0
+      - --db-filename=/home/temporal/temporal.db
+    ports:
+      - "${TEMPORAL_PORT:?set TEMPORAL_PORT in .env}:7233"
+      - "${TEMPORAL_UI_PORT:?set TEMPORAL_UI_PORT in .env}:8233"
+    volumes:
+      # The image runs as the non-root user "temporal". Its home folder is the one place that
+      # user may write, and a new volume mounted there inherits that ownership.
+      - temporal-data:/home/temporal
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  rustfs:
+    # S3-compatible object storage, used to archive raw HL7 messages.
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports:
+      - "${S3_PORT:?set S3_PORT in .env}:9000"
+      - "${S3_CONSOLE_PORT:?set S3_CONSOLE_PORT in .env}:9001"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  opensearch:
+    image: opensearchproject/opensearch:3.10.1
+    environment:
+      discovery.type: single-node
+      # Local development only: no TLS and no login, so services can talk to it over plain HTTP.
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      # Cap the Java heap. Without this OpenSearch takes a large share of Docker's memory.
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "${OPENSEARCH_PORT:?set OPENSEARCH_PORT in .env}:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    ports:
+      - "${PROMETHEUS_PORT:?set PROMETHEUS_PORT in .env}:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:?set GRAFANA_USER in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD in .env}
+    ports:
+      - "${GRAFANA_PORT:?set GRAFANA_PORT in .env}:3000"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # --- Our services ---------------------------------------------------------------------------
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:?set LOG_LEVEL in .env}
+      # Inside Docker's network, Redis is reached by its service name, not localhost.
+      REDIS_URL: redis://redis:6379/0
+      REDIS_TIMEOUT_SECONDS: ${REDIS_TIMEOUT_SECONDS:?set REDIS_TIMEOUT_SECONDS in .env}
+      GATEWAY_RATE_LIMIT_PER_MINUTE: ${GATEWAY_RATE_LIMIT_PER_MINUTE:?set GATEWAY_RATE_LIMIT_PER_MINUTE in .env}
+      GATEWAY_RATE_LIMIT_BURST: ${GATEWAY_RATE_LIMIT_BURST:?set GATEWAY_RATE_LIMIT_BURST in .env}
+    ports:
+      - "${GATEWAY_PORT:?set GATEWAY_PORT in .env}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Docker waits this long after SIGTERM before killing the container. It must be longer than
+    # the gateway's own graceful shutdown time (20 seconds) so in-flight requests can finish.
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  temporal-data:
+  rustfs-data:
+  opensearch-data:
+  prometheus-data:
+  grafana-data:

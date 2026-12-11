@@ -90,6 +90,46 @@ Open items are listed at the end and move up once agreed.
 - **What:** In phase 1 the web app polls the session endpoint every second.
 - **Why:** Server-sent events would need an extra Redis hop between game and gateway.
 
+### Temporal runs as the dev server locally
+- **What:** docker-compose runs Temporal's official dev server: one container holding the server
+  and the web UI, saving its data to a file. Production would use Temporal Cloud or a real cluster.
+- **Why:** Fewest moving parts. The older all-in-one image (`auto-setup`) stopped at version 1.29
+  while the server is at 1.32, and a full self-hosted setup needs three containers.
+
+### RustFS for S3 storage
+- **What:** Raw HL7 messages are archived in RustFS, an S3-compatible store, in place of MinIO.
+- **Why:** MinIO's Docker images are no longer published (checked 2026-12-11: Docker Hub returns
+  "not found"). RustFS is the closest replacement: one container, credentials by env var, a web
+  console. Our code only uses the standard S3 API, so the store can be swapped again.
+
+### Token-bucket rate limiting in Redis
+- **What:** The gateway gives each client a bucket of tokens in Redis that refills at a steady
+  rate. A request spends one token; an empty bucket means "429, try again later". The check runs
+  as one Lua script.
+- **Why:** It allows short bursts while holding the average. Redis lets several gateway instances
+  share one count, and the Lua script makes read-refill-spend a single atomic step, so requests
+  arriving together cannot overspend.
+
+### Rate limit: 180 a minute, bursts of 20
+- **What:** Each client may make 180 requests a minute on average, and up to 20 at once.
+- **Why:** The web app polls once a second, which is 60 requests a minute on its own. 180 leaves
+  120 a minute for the player's actions. One limit is simpler than counting polling separately.
+
+### Grafana on port 3001
+- **What:** Grafana is reached on port 3001 on the host.
+- **Why:** Port 3000 stays free for the web app.
+
+### One command starts everything
+- **What:** `docker compose up` starts every container. There are no compose profiles.
+- **Why:** Measured on 2026-12-11, the eight infrastructure containers use about 2.3 GB of the
+  7.7 GB Docker has (OpenSearch 0.96 GB, Grafana 0.87 GB, the rest under 0.15 GB each). That leaves
+  room for our services. Profiles come back if memory gets tight.
+
+### Infrastructure versions
+- **What:** Postgres 17, Redis 8.6, RabbitMQ 4.4, OpenSearch 3.10, Prometheus 3.17, Grafana 13.3.
+  Every image is pinned to a version tag.
+- **Why:** Pinned versions make the stack start the same way on every machine and in CI.
+
 ## Messaging
 
 ### One topic exchange, four message types
@@ -135,6 +175,27 @@ Open items are listed at the end and move up once agreed.
   Game rules run on the server. Vitest is only for web components, later.
 - **Why:** The code under test is Python. Server-side rules mean the player cannot change the score.
 
+### Supporting libraries for the gateway
+- **What:** uvicorn runs the FastAPI app, pydantic-settings reads `.env` into typed settings, and
+  testcontainers starts a throwaway Redis (later Postgres and RabbitMQ) for integration tests.
+- **Why:** With testcontainers the integration tests run the same way on a laptop and in GitHub
+  Actions, with no stack to start first.
+
+### httpx2 for the test client
+- **What:** FastAPI's test client uses `httpx2`, a development-only dependency.
+- **Why:** The test client marks `httpx` as deprecated and asks for `httpx2`, its successor from
+  the same author.
+
+### Strict type checking everywhere
+- **What:** mypy runs in strict mode on all Python source, not only contracts and mappers.
+- **Why:** One rule for the whole codebase is easier to keep than a list of strict folders, and it
+  cost nothing extra in step 1.
+
+### HTTPS scanning is off on the development machine
+- **What:** Avast's HTTPS scanning is turned off on the development machine.
+- **Why:** It replaced certificates for traffic from containers too, so image builds failed and
+  LLM calls from containers would have failed. Turning it off needs no changes in any Dockerfile.
+
 ### Code rules per language
 - **What:** The working rules in `CLAUDE.md` have a Python version for the backend and a TypeScript
   version for the web app.
@@ -143,4 +204,7 @@ Open items are listed at the end and move up once agreed.
 ## Open
 
 - **HL7 library:** hl7apy or python-hl7. Decide at step 4 after trying both on our fixtures.
-- **Memory:** whether to split docker-compose into profiles. Decide after measuring in step 1.
+
+- **When Redis is down:** today the gateway refuses API requests with 503 ("fail closed"), because
+  the rate limiter is what protects the paid LLM calls. The alternative is to let requests through
+  with no limit ("fail open"). Not decided yet; the current behavior stays until it is.
