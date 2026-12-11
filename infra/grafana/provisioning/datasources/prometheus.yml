@@ -1,0 +1,10 @@
+# Tells Grafana where Prometheus is, so the data source exists without clicking through the UI.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
