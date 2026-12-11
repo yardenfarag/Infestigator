@@ -90,6 +90,26 @@ Open items are listed at the end and move up once agreed.
 - **What:** In phase 1 the web app polls the session endpoint every second.
 - **Why:** Server-sent events would need an extra Redis hop between game and gateway.
 
+### Temporal runs as the dev server locally
+- **What:** docker-compose runs Temporal's official dev server: one container holding the server
+  and the web UI, saving its data to a file. Production would use Temporal Cloud or a real cluster.
+- **Why:** Fewest moving parts. The older all-in-one image (`auto-setup`) stopped at version 1.29
+  while the server is at 1.32, and a full self-hosted setup needs three containers.
+
+### RustFS for S3 storage
+- **What:** Raw HL7 messages are archived in RustFS, an S3-compatible store, in place of MinIO.
+- **Why:** MinIO's Docker images are no longer published (checked 2026-12-11: Docker Hub returns
+  "not found"). RustFS is the closest replacement: one container, credentials by env var, a web
+  console. Our code only uses the standard S3 API, so the store can be swapped again.
+
+### Token-bucket rate limiting in Redis
+- **What:** The gateway gives each client a bucket of tokens in Redis that refills at a steady
+  rate. A request spends one token; an empty bucket means "429, try again later". The check runs
+  as one Lua script.
+- **Why:** It allows short bursts while holding the average. Redis lets several gateway instances
+  share one count, and the Lua script makes read-refill-spend a single atomic step, so requests
+  arriving together cannot overspend.
+
 ## Messaging
 
 ### One topic exchange, four message types
@@ -135,6 +155,12 @@ Open items are listed at the end and move up once agreed.
   Game rules run on the server. Vitest is only for web components, later.
 - **Why:** The code under test is Python. Server-side rules mean the player cannot change the score.
 
+### Supporting libraries for the gateway
+- **What:** uvicorn runs the FastAPI app, pydantic-settings reads `.env` into typed settings, and
+  testcontainers starts a throwaway Redis (later Postgres and RabbitMQ) for integration tests.
+- **Why:** With testcontainers the integration tests run the same way on a laptop and in GitHub
+  Actions, with no stack to start first.
+
 ### Code rules per language
 - **What:** The working rules in `CLAUDE.md` have a Python version for the backend and a TypeScript
   version for the web app.
@@ -143,4 +169,24 @@ Open items are listed at the end and move up once agreed.
 ## Open
 
 - **HL7 library:** hl7apy or python-hl7. Decide at step 4 after trying both on our fixtures.
-- **Memory:** whether to split docker-compose into profiles. Decide after measuring in step 1.
+
+Proposed in the step 1 pull request, waiting for Yarden's OK:
+
+- **Fail closed:** when Redis is down the gateway refuses API requests with 503, because the rate
+  limiter protects the paid LLM calls. The alternative is to let requests through unlimited.
+- **Burst size:** a client may send 20 requests at once before the 60-per-minute average applies.
+- **Rate limit and polling:** the browser will poll once a second (60 requests a minute), which
+  uses the whole agreed limit of 60 per minute. The limit has to rise, or polling has to be
+  counted separately, before the web screen exists.
+- **Test HTTP client:** FastAPI's test client needs an HTTP library. `httpx` works but is now
+  marked deprecated for this; its successor `httpx2` is what the test client asks for.
+- **Type checking:** mypy runs in strict mode on all source code, not only contracts and mappers.
+- **Postgres 17, Redis 8.6, RabbitMQ 4.4, OpenSearch 3.10** as the infrastructure versions.
+- **Grafana on port 3001**, leaving 3000 free for the web app.
+- **No compose profiles for now:** measured on 2026-12-11, the eight infrastructure containers use
+  about 2.3 GB of the 7.7 GB Docker has (OpenSearch 0.96 GB, Grafana 0.87 GB, the rest under
+  0.15 GB each). That leaves room for our services, so everything starts with one command.
+- **HTTPS inspection by antivirus:** Avast's HTTPS scanning replaces certificates for traffic from
+  containers too, so image builds and (later) LLM calls from containers fail on this machine. The
+  choice is between turning that scanning off, excluding the sites we use, or teaching every image
+  to trust Avast's certificate.
