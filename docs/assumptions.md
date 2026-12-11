@@ -11,6 +11,13 @@ Things this project takes for granted, and limits of its data. Update when one s
   LOINC code use a local code system.
 - The game simplifies medicine. Real lab reports name the organism; ours describe it (see
   `decisions.md`).
+- The content under `content/` was drafted by Claude from general knowledge, not from a cited
+  source. Sizes, timings, drug choices and lab patterns in it need checking against a reference
+  before anyone relies on them.
+- Each case has exactly one "right" treatment card. Real treatment depends on the patient, and
+  several medicines often work; the note in each case says so where it applies.
+- The diagnosis list is a game list, not a classification: it mixes species of very different
+  importance and leaves out many human parasites.
 
 ## Integration
 
