@@ -1,0 +1,90 @@
+{
+  "$defs": {
+    "LabReportReadyV1": {
+      "additionalProperties": false,
+      "description": "A lab result was mapped to FHIR and stored, so the game can show it to the player.",
+      "properties": {
+        "diagnostic_report_id": {
+          "description": "ID of the stored FHIR DiagnosticReport resource.",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Diagnostic Report Id",
+          "type": "string"
+        },
+        "order_id": {
+          "description": "ID the game gave the lab order (the HL7 placer order number, ORC-2).",
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Order Id",
+          "type": "string"
+        },
+        "session_id": {
+          "description": "The game session this message belongs to.",
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "order_id",
+        "diagnostic_report_id"
+      ],
+      "title": "LabReportReadyV1",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "correlation_id": {
+      "description": "ID of the HTTP request that started this chain of work. It is copied into every message and log line that follows from it.",
+      "pattern": "^[A-Za-z0-9._-]{8,64}$",
+      "title": "Correlation Id",
+      "type": "string"
+    },
+    "message_id": {
+      "description": "Unique ID of this message. Consumers use it to detect and skip duplicates.",
+      "format": "uuid",
+      "title": "Message Id",
+      "type": "string"
+    },
+    "occurred_at": {
+      "description": "When the message was created. Must include a timezone.",
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "payload": {
+      "$ref": "#/$defs/LabReportReadyV1",
+      "description": "The message content."
+    },
+    "producer": {
+      "description": "Name of the service that created the message.",
+      "minLength": 1,
+      "title": "Producer",
+      "type": "string"
+    },
+    "type": {
+      "description": "Name of the message, for example 'LabOrderRequested'.",
+      "title": "Type",
+      "type": "string"
+    },
+    "version": {
+      "description": "Version of the payload shape.",
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "message_id",
+    "correlation_id",
+    "type",
+    "version",
+    "occurred_at",
+    "producer",
+    "payload"
+  ],
+  "title": "Envelope[LabReportReadyV1]",
+  "type": "object"
+}
