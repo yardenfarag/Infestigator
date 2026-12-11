@@ -1,0 +1,36 @@
+# Every treatment card. After a correct diagnosis a case offers four of these, one of them right.
+#
+# - id:    stable identifier, used by cases.yaml and by the API.
+# - label: the name on the card.
+# - blurb: one playful line about what it is.
+#
+# Every entry is a draft until Yarden has checked it. Remove the TODO(verify) marker once checked.
+
+treatments:
+  - id: metronidazole
+    label: "Metronidazole"
+    blurb: "An antibiotic that also knocks out several single-celled parasites."  # TODO(verify)
+  - id: albendazole
+    label: "Albendazole"
+    blurb: "A broad worm medicine that starves worms of sugar."  # TODO(verify)
+  - id: mebendazole
+    label: "Mebendazole"
+    blurb: "A chewable worm medicine, popular for gut worms."  # TODO(verify)
+  - id: praziquantel
+    label: "Praziquantel"
+    blurb: "The go-to medicine for flukes and tapeworms."  # TODO(verify)
+  - id: artemether-lumefantrine
+    label: "Artemether with lumefantrine"
+    blurb: "A two-medicine team built on a compound from the sweet wormwood plant."  # TODO(verify)
+  - id: pyrimethamine-sulfadiazine
+    label: "Pyrimethamine with sulfadiazine"
+    blurb: "A pair that blocks folate, given with folinic acid to protect the bone marrow."  # TODO(verify)
+  - id: amoxicillin
+    label: "Amoxicillin"
+    blurb: "A classic antibiotic. Great against bacteria."  # TODO(verify)
+  - id: loperamide
+    label: "Loperamide"
+    blurb: "Slows the gut down. Treats the symptom, not the cause."  # TODO(verify)
+  - id: clotrimazole-cream
+    label: "Clotrimazole cream"
+    blurb: "An antifungal cream for itchy skin."  # TODO(verify)

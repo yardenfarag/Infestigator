@@ -1,0 +1,120 @@
+# Every action card in the game. The same cards are offered in every case.
+#
+# - id:             stable identifier, used by cases.yaml and by the API.
+# - kind:           interview (a question to the patient), exam (a physical exam) or lab (a test).
+# - label:          the playful text on the card.
+# - default_result: what the player learns when the case says nothing special about this action.
+#                   For interview cards this is a plain fact that the patient agent puts into the
+#                   patient's own words. Exam and lab results are shown as written.
+# - names_organism: true for lab tests that look for one specific organism and name it when
+#                   positive. All other results describe what is seen and never name the parasite.
+#
+# Results that carry a medical claim are drafts until Yarden has checked them.
+
+actions:
+  # --- Interview: questions to the patient ---
+  - id: symptoms
+    kind: interview
+    label: "So, what's been going on?"
+    default_result: "Feels generally unwell but cannot point to anything specific."
+  - id: timeline
+    kind: interview
+    label: "When did this all start?"
+    default_result: "Not sure exactly when it started. Some time in the past few weeks."
+  - id: travel
+    kind: interview
+    label: "Been anywhere far away lately?"
+    default_result: "No trips away from home in the past year."
+  - id: food-water
+    kind: interview
+    label: "Eaten or drunk anything adventurous?"
+    default_result: "Eats ordinary home-cooked food and drinks tap water."
+  - id: animals
+    kind: interview
+    label: "Any pets or creature encounters?"
+    default_result: "No pets, and no recent contact with animals or insect bites."
+  - id: household
+    kind: interview
+    label: "Is anyone around you feeling off too?"
+    default_result: "Nobody at home or at work is unwell."
+  - id: nights
+    kind: interview
+    label: "How are your nights?"
+    default_result: "Sleeps normally."
+  - id: fevers
+    kind: interview
+    label: "Tell me about fevers or chills."
+    default_result: "No fevers and no chills."
+  - id: bathroom
+    kind: interview
+    label: "Sorry, but... how are things in the bathroom?"
+    default_result: "Bowel habits are normal."
+  - id: daily-life
+    kind: interview
+    label: "What do you do all day?"
+    default_result: "Works at a desk and has no unusual hobbies."
+  - id: medical-history
+    kind: interview
+    label: "Any health history I should know?"
+    default_result: "Generally healthy and takes no regular medicines."
+
+  # --- Exam: physical examination ---
+  - id: temperature
+    kind: exam
+    label: "Take a temperature"
+    default_result: "36.8 °C. Normal."  # TODO(verify)
+  - id: abdomen
+    kind: exam
+    label: "Press gently on the belly"
+    default_result: "Soft and not tender. Nothing feels enlarged."
+  - id: skin
+    kind: exam
+    label: "Look over the skin"
+    default_result: "No rash, no marks and no yellow tinge."
+  - id: eyes
+    kind: exam
+    label: "Peek at the eyes"
+    default_result: "The whites are white and the inner eyelids are a healthy pink."
+  - id: lymph-nodes
+    kind: exam
+    label: "Feel the neck for lumps"
+    default_result: "No swollen glands."
+  - id: chest
+    kind: exam
+    label: "Listen to the chest"
+    default_result: "Clear breathing sounds on both sides."
+
+  # --- Lab: tests that describe what is seen ---
+  - id: blood-count
+    kind: lab
+    label: "Blood count"
+    default_result: "All counts are within the normal range."
+  - id: blood-smear
+    kind: lab
+    label: "Drop of blood under the microscope"
+    default_result: "Red and white cells look normal. Nothing inside or between the cells."
+  - id: stool-microscopy
+    kind: lab
+    label: "Stool sample under the microscope"
+    default_result: "No eggs, cysts or organisms seen."
+  - id: tape-test
+    kind: lab
+    label: "Sticky tape test"
+    default_result: "Nothing but tape. No eggs seen."
+
+  # --- Lab: tests for one specific organism. These name it when positive. ---
+  - id: giardia-antigen
+    kind: lab
+    label: "Giardia stool antigen test"
+    names_organism: true
+    default_result: "Negative."
+  - id: toxoplasma-serology
+    kind: lab
+    label: "Toxoplasma antibody test"
+    names_organism: true
+    default_result: "Negative."
+  - id: malaria-rapid-test
+    kind: lab
+    label: "Malaria rapid test"
+    names_organism: true
+    default_result: "Negative."

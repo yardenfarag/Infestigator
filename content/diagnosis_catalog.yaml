@@ -1,0 +1,72 @@
+# Every diagnosis the player can pick in the diagnosis selector.
+#
+# - id:      stable identifier, used by cases.yaml and by the API. Never shown to the player.
+# - name:    scientific name.
+# - disease: the name of the illness.
+# - aliases: other names the selector should find (older scientific names, common names).
+#
+# A diagnosis is "playable" when a case in cases.yaml points at it. That is derived, not stored
+# here. The others are decoys that keep the selector from being won by elimination.
+#
+# Every entry is a draft until Yarden has checked it. Remove the TODO(verify) marker once checked.
+
+diagnoses:
+  # --- Protozoa (single-celled) ---
+  - {id: giardia-duodenalis, name: Giardia duodenalis, disease: Giardiasis, aliases: [Giardia lamblia, Giardia intestinalis, beaver fever]}  # TODO(verify)
+  - {id: toxoplasma-gondii, name: Toxoplasma gondii, disease: Toxoplasmosis}  # TODO(verify)
+  - {id: plasmodium-falciparum, name: Plasmodium falciparum, disease: Malaria, aliases: [falciparum malaria]}  # TODO(verify)
+  - {id: plasmodium-vivax, name: Plasmodium vivax, disease: Malaria, aliases: [vivax malaria]}  # TODO(verify)
+  - {id: entamoeba-histolytica, name: Entamoeba histolytica, disease: Amoebiasis, aliases: [amebiasis, amoebic dysentery]}  # TODO(verify)
+  - {id: cryptosporidium-parvum, name: Cryptosporidium parvum, disease: Cryptosporidiosis, aliases: [crypto]}  # TODO(verify)
+  - {id: cyclospora-cayetanensis, name: Cyclospora cayetanensis, disease: Cyclosporiasis}  # TODO(verify)
+  - {id: cystoisospora-belli, name: Cystoisospora belli, disease: Cystoisosporiasis, aliases: [Isospora belli]}  # TODO(verify)
+  - {id: balantioides-coli, name: Balantioides coli, disease: Balantidiasis, aliases: [Balantidium coli]}  # TODO(verify)
+  - {id: dientamoeba-fragilis, name: Dientamoeba fragilis, disease: Dientamoebiasis}  # TODO(verify)
+  - {id: blastocystis-hominis, name: Blastocystis hominis, disease: Blastocystosis}  # TODO(verify)
+  - {id: trichomonas-vaginalis, name: Trichomonas vaginalis, disease: Trichomoniasis}  # TODO(verify)
+  - {id: trypanosoma-cruzi, name: Trypanosoma cruzi, disease: Chagas disease, aliases: [American trypanosomiasis]}  # TODO(verify)
+  - {id: trypanosoma-brucei, name: Trypanosoma brucei, disease: African sleeping sickness, aliases: [African trypanosomiasis]}  # TODO(verify)
+  - {id: leishmania-donovani, name: Leishmania donovani, disease: Visceral leishmaniasis, aliases: [kala-azar]}  # TODO(verify)
+  - {id: leishmania-major, name: Leishmania major, disease: Cutaneous leishmaniasis, aliases: [oriental sore]}  # TODO(verify)
+  - {id: babesia-microti, name: Babesia microti, disease: Babesiosis}  # TODO(verify)
+  - {id: naegleria-fowleri, name: Naegleria fowleri, disease: Primary amoebic meningoencephalitis, aliases: [brain-eating amoeba]}  # TODO(verify)
+  - {id: acanthamoeba-castellanii, name: Acanthamoeba castellanii, disease: Acanthamoeba keratitis}  # TODO(verify)
+
+  # --- Nematodes (roundworms) ---
+  - {id: ascaris-lumbricoides, name: Ascaris lumbricoides, disease: Ascariasis, aliases: [giant roundworm, roundworm]}  # TODO(verify)
+  - {id: enterobius-vermicularis, name: Enterobius vermicularis, disease: Enterobiasis, aliases: [pinworm, threadworm, seatworm]}  # TODO(verify)
+  - {id: trichuris-trichiura, name: Trichuris trichiura, disease: Trichuriasis, aliases: [whipworm]}  # TODO(verify)
+  - {id: ancylostoma-duodenale, name: Ancylostoma duodenale, disease: Hookworm infection, aliases: [Old World hookworm]}  # TODO(verify)
+  - {id: necator-americanus, name: Necator americanus, disease: Hookworm infection, aliases: [New World hookworm]}  # TODO(verify)
+  - {id: strongyloides-stercoralis, name: Strongyloides stercoralis, disease: Strongyloidiasis}  # TODO(verify)
+  - {id: trichinella-spiralis, name: Trichinella spiralis, disease: Trichinellosis, aliases: [trichinosis]}  # TODO(verify)
+  - {id: wuchereria-bancrofti, name: Wuchereria bancrofti, disease: Lymphatic filariasis, aliases: [elephantiasis]}  # TODO(verify)
+  - {id: brugia-malayi, name: Brugia malayi, disease: Lymphatic filariasis, aliases: [Malayan filariasis]}  # TODO(verify)
+  - {id: onchocerca-volvulus, name: Onchocerca volvulus, disease: Onchocerciasis, aliases: [river blindness]}  # TODO(verify)
+  - {id: loa-loa, name: Loa loa, disease: Loiasis, aliases: [African eye worm]}  # TODO(verify)
+  - {id: dracunculus-medinensis, name: Dracunculus medinensis, disease: Dracunculiasis, aliases: [Guinea worm]}  # TODO(verify)
+  - {id: toxocara-canis, name: Toxocara canis, disease: Toxocariasis, aliases: [dog roundworm, visceral larva migrans]}  # TODO(verify)
+  - {id: anisakis-simplex, name: Anisakis simplex, disease: Anisakiasis, aliases: [herring worm]}  # TODO(verify)
+  - {id: angiostrongylus-cantonensis, name: Angiostrongylus cantonensis, disease: Angiostrongyliasis, aliases: [rat lungworm]}  # TODO(verify)
+
+  # --- Cestodes (tapeworms) ---
+  - {id: taenia-solium, name: Taenia solium, disease: Taeniasis, aliases: [pork tapeworm, cysticercosis]}  # TODO(verify)
+  - {id: taenia-saginata, name: Taenia saginata, disease: Taeniasis, aliases: [beef tapeworm]}  # TODO(verify)
+  - {id: dibothriocephalus-latus, name: Dibothriocephalus latus, disease: Diphyllobothriasis, aliases: [Diphyllobothrium latum, fish tapeworm, broad tapeworm]}  # TODO(verify)
+  - {id: echinococcus-granulosus, name: Echinococcus granulosus, disease: Cystic echinococcosis, aliases: [hydatid disease]}  # TODO(verify)
+  - {id: hymenolepis-nana, name: Hymenolepis nana, disease: Hymenolepiasis, aliases: [dwarf tapeworm]}  # TODO(verify)
+  - {id: dipylidium-caninum, name: Dipylidium caninum, disease: Dipylidiasis, aliases: [flea tapeworm, cucumber tapeworm]}  # TODO(verify)
+
+  # --- Trematodes (flukes) ---
+  - {id: schistosoma-mansoni, name: Schistosoma mansoni, disease: Intestinal schistosomiasis, aliases: [bilharzia, blood fluke]}  # TODO(verify)
+  - {id: schistosoma-haematobium, name: Schistosoma haematobium, disease: Urinary schistosomiasis, aliases: [bilharzia, blood fluke]}  # TODO(verify)
+  - {id: schistosoma-japonicum, name: Schistosoma japonicum, disease: Intestinal schistosomiasis, aliases: [oriental blood fluke]}  # TODO(verify)
+  - {id: fasciola-hepatica, name: Fasciola hepatica, disease: Fascioliasis, aliases: [sheep liver fluke]}  # TODO(verify)
+  - {id: clonorchis-sinensis, name: Clonorchis sinensis, disease: Clonorchiasis, aliases: [Chinese liver fluke]}  # TODO(verify)
+  - {id: paragonimus-westermani, name: Paragonimus westermani, disease: Paragonimiasis, aliases: [lung fluke]}  # TODO(verify)
+  - {id: fasciolopsis-buski, name: Fasciolopsis buski, disease: Fasciolopsiasis, aliases: [giant intestinal fluke]}  # TODO(verify)
+
+  # --- Ectoparasites (live on the skin) ---
+  - {id: sarcoptes-scabiei, name: Sarcoptes scabiei, disease: Scabies, aliases: [itch mite]}  # TODO(verify)
+  - {id: pediculus-humanus, name: Pediculus humanus, disease: Pediculosis, aliases: [head lice, body lice]}  # TODO(verify)
+  - {id: dermatobia-hominis, name: Dermatobia hominis, disease: Myiasis, aliases: [human botfly]}  # TODO(verify)
