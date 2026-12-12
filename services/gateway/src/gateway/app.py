@@ -5,12 +5,11 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import Depends, FastAPI
+from infestigator_common.web import RequestContextMiddleware, register_error_handlers
 from redis.asyncio import Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
-from gateway.error_handlers import register_error_handlers
-from gateway.middleware import RequestContextMiddleware
 from gateway.rate_limit import TokenBucketLimiter
 from gateway.routes import api_router, enforce_rate_limit, health_router
 from gateway.settings import GatewaySettings

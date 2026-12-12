@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Code every Infestigator service shares: boundary errors, JSON logging, correlation IDs."
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "fastapi>=0.167.0",
     "infestigator-contracts",
     "structlog>=26.1.0",
 ]
