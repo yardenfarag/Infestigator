@@ -8,8 +8,8 @@ The game is the fun face. Underneath is a production-style healthcare backend: P
 microservices, a message queue, durable workflows, HL7v2 and FHIR, observability, and guarded use
 of language models. All patient data is synthetic.
 
-> Status: step 1 of 8. The infrastructure, the shared message contracts and the gateway skeleton
-> exist. There is no game to play yet.
+> Status: step 2 of 8, in progress. The infrastructure, the shared message contracts, the gateway
+> skeleton and the game content (as unverified drafts) exist. There is no game to play yet.
 
 ## Architecture
 
@@ -39,6 +39,8 @@ Built so far: `gateway`, Redis rate limiting, and the infrastructure containers.
 | Path | What it is |
 |---|---|
 | `services/gateway` | Public REST API: correlation IDs, rate limiting, validation, health checks |
+| `services/game` | Game service. So far: the content models and the rules content must follow |
+| `content/` | The game's content as YAML: 50 diagnoses, the action cards, treatments and the cases |
 | `packages/contracts` | The messages services send each other, as versioned Pydantic models |
 | `packages/common` | Code every service shares: boundary errors, JSON logging, correlation IDs |
 | `infra/` | Docker Compose stack and its configuration |
@@ -101,6 +103,9 @@ uv run python scripts/export_schemas.py --check
 
 After changing a model in `packages/contracts`, re-export the JSON Schemas with
 `uv run python scripts/export_schemas.py` and commit the result.
+
+After editing a file in `content/`, check it with `uv run pytest services/game`. The tests load the
+real files and list every broken rule, for example a case that names its own parasite.
 
 If uv fails with a certificate error, your machine inspects HTTPS traffic (some antivirus tools
 do). Set the environment variable `UV_SYSTEM_CERTS=1` so uv trusts the Windows certificate store.

@@ -1,0 +1,384 @@
+# The playable cases. One is picked at random when a game starts.
+#
+# - slug:      stable identifier. Never shown to the player.
+# - diagnosis: id of the right answer in diagnosis_catalog.yaml.
+# - patient:   a made-up person. "voice" tells the patient agent how this person talks.
+# - intake:    the facts the player sees before the first round.
+# - results:   what each action reveals in this case, keyed by action id from
+#              action_catalog.yaml. Actions not listed here give that action's default result.
+#              "illustration" names the drawing shown with a lab result.
+# - treatment: four treatment ids from treatment_catalog.yaml, the right one, and a note for
+#              the lesson.
+# - lesson:    shown when the game ends, won or lost.
+#
+# Rules the loader enforces (see services/game/src/game/content/models.py):
+# - Nothing the player sees before the end may contain the parasite's name, genus, disease or
+#   aliases. Only lab tests marked "names_organism" in the action catalog may name it.
+# - Illustration names describe the shape, never the organism, because the browser sees them.
+#
+# All patients are synthetic. Every medical statement is a draft until Yarden has checked it.
+# Remove the TODO(verify) marker once checked.
+
+cases:
+  # ---------------------------------------------------------------------------------------------
+  - slug: stream-water-camper
+    diagnosis: giardia-duodenalis
+    patient:
+      name: Robin Brook
+      age: 29
+      sex: F
+      voice: >-
+        Outdoorsy and cheerful, makes hiking jokes, and is a little embarrassed to talk about
+        bathroom matters.
+    intake:
+      - "Two weeks of loose, greasy stools and a very bloated belly."  # TODO(verify)
+      - "Burps that taste of rotten eggs."  # TODO(verify)
+      - "No blood in the stool."  # TODO(verify)
+    results:
+      symptoms:  # TODO(verify)
+        text: >-
+          Loose, greasy, foul-smelling stools several times a day, with bloating, belly cramps,
+          a lot of gas and burps that taste of sulfur. Has lost about 2 kg.
+      timeline:  # TODO(verify)
+        text: >-
+          It started about two weeks ago, roughly a week after coming home from a camping trip,
+          and it has not gone away.
+      travel:
+        text: "No trips abroad. Spent a long weekend camping in the mountains three weeks ago."
+      food-water:  # TODO(verify)
+        text: >-
+          On the camping trip the water filter broke, so drank straight from a clear mountain
+          stream for two days.
+      animals:  # TODO(verify)
+        text: "No pets. Saw beavers and deer near the stream at the campsite."
+      household:
+        text: "The friend who shared the tent has the same stomach trouble."
+      fevers:  # TODO(verify)
+        text: "No fever and no chills."
+      bathroom:  # TODO(verify)
+        text: "Stools are pale, greasy and float, and they smell awful. No blood and no mucus."
+      temperature:  # TODO(verify)
+        text: "36.9 °C. Normal."
+      abdomen:  # TODO(verify)
+        text: "Bloated and mildly tender all over, with loud gurgling. Nothing feels enlarged."
+      blood-count:  # TODO(verify)
+        text: "All counts are within the normal range. Eosinophils are not raised."
+      stool-microscopy:  # TODO(verify)
+        text: >-
+          Pear-shaped organisms about 10 to 20 micrometers long, tumbling like falling leaves.
+          Each has two nuclei side by side, which makes it look like a tiny face, and several
+          whip-like tails. Also oval cysts about 8 to 12 micrometers long with up to four nuclei.
+          No eggs seen.
+        illustration: pear-shaped-flagellate
+      giardia-antigen:  # TODO(verify)
+        text: "Positive: Giardia antigen detected."
+    treatment:
+      options: [metronidazole, praziquantel, amoxicillin, loperamide]
+      correct: metronidazole  # TODO(verify)
+      note: >-
+        Metronidazole or tinidazole clears most infections. Close contacts with symptoms should
+        be tested too.
+    lesson:
+      headline: "Giardia duodenalis: the parasite with a face"
+      how_you_get_it: >-  # TODO(verify)
+        By swallowing its cysts in water or food contaminated with feces. Clear mountain streams
+        are a classic source, because animals upstream can carry it. It also spreads from
+        person to person, for example in day-care centers.
+      what_it_does: >-  # TODO(verify)
+        The cysts hatch in the small intestine. The pear-shaped feeding stage sticks to the gut
+        wall with a sucking disc and gets in the way of absorbing fat, which gives greasy,
+        floating, foul-smelling stools. It does not dig into the tissue, so there is no blood
+        and usually no fever.
+      how_to_avoid_it: >-  # TODO(verify)
+        Boil or filter stream water. The cysts survive ordinary chlorine doses well. Wash hands
+        after the toilet and before eating.
+      fun_fact: >-  # TODO(verify)
+        Antonie van Leeuwenhoek saw it in his own stool in 1681, which makes it one of the first
+        parasites ever seen under a microscope.
+
+  # ---------------------------------------------------------------------------------------------
+  - slug: new-kitten-swollen-glands
+    diagnosis: toxoplasma-gondii
+    patient:
+      name: Felix Purcell
+      age: 34
+      sex: M
+      voice: >-
+        Gentle and soft-spoken, devoted to a new kitten and brings it up at every chance.
+    intake:
+      - "Three weeks of tiredness and a low fever."  # TODO(verify)
+      - "Painless lumps on both sides of the neck."  # TODO(verify)
+    results:
+      symptoms:  # TODO(verify)
+        text: >-
+          Tired all the time, with a mild fever that comes and goes, aching muscles, a mild sore
+          throat and swollen glands in the neck that do not hurt.
+      timeline:  # TODO(verify)
+        text: "About three weeks. It is getting neither better nor worse."
+      food-water:  # TODO(verify)
+        text: >-
+          Likes meat rare. Ate undercooked lamb skewers at a barbecue about a month ago, and has
+          steak tartare now and then.
+      animals:  # TODO(verify)
+        text: >-
+          Adopted a kitten two months ago and cleans its litter box every day without gloves.
+      daily-life:  # TODO(verify)
+        text: >-
+          Works from home. Started gardening this spring and digs in the soil with bare hands.
+      medical-history:
+        text: "Healthy, takes no regular medicines and has no immune problems."
+      fevers:  # TODO(verify)
+        text: "A low fever most evenings, never above 38 °C. No shaking chills."
+      temperature:  # TODO(verify)
+        text: "37.8 °C. A mild fever."
+      lymph-nodes:  # TODO(verify)
+        text: >-
+          Several swollen glands on both sides of the neck, each 1 to 2 cm across. They are
+          rubbery, move freely under the skin and are not tender.
+      blood-count:  # TODO(verify)
+        text: >-
+          The white cell count is normal, with a slightly raised share of lymphocytes.
+          Eosinophils are not raised.
+      blood-smear:  # TODO(verify)
+        text: "A few large, unusual-looking lymphocytes. Nothing inside the red cells."
+      toxoplasma-serology:  # TODO(verify)
+        text: >-
+          Positive: Toxoplasma IgM and IgG antibodies detected, a pattern that fits a recent
+          infection.
+    treatment:
+      options: [pyrimethamine-sulfadiazine, metronidazole, praziquantel, mebendazole]
+      correct: pyrimethamine-sulfadiazine  # TODO(verify)
+      note: >-
+        Healthy adults often get better without any medicine. When treatment is needed (severe
+        or lasting symptoms, pregnancy, eye disease or a weak immune system), the classic
+        choice is pyrimethamine with sulfadiazine, plus folinic acid to protect the bone marrow.
+    lesson:
+      headline: "Toxoplasma gondii: the cat's parasite"
+      how_you_get_it: >-  # TODO(verify)
+        Cats are the only animals in which it reproduces sexually, and they shed its egg-like
+        oocysts in their feces. People pick it up from cat litter or soil, or by eating
+        undercooked meat that holds its tissue cysts.
+      what_it_does: >-  # TODO(verify)
+        In most healthy people it causes nothing, or a mild illness with swollen glands, and
+        then stays quietly in the body for life. It is dangerous in pregnancy, because it can
+        reach the unborn baby, and in people with a weak immune system.
+      how_to_avoid_it: >-  # TODO(verify)
+        Cook meat through. Wash hands after gardening and after handling raw meat. Change cat
+        litter daily, with gloves: the oocysts need at least a day outside the cat before they
+        can infect anyone.
+      fun_fact: >-  # TODO(verify)
+        Infected rats lose their fear of the smell of cats, which helps the parasite get back
+        into a cat.
+
+  # ---------------------------------------------------------------------------------------------
+  - slug: safari-fever
+    diagnosis: plasmodium-falciparum
+    patient:
+      name: Miles Farrow
+      age: 41
+      sex: M
+      voice: >-
+        A dramatic storyteller who loves describing the trip in detail, even while shivering.
+    intake:
+      - "Four days of high fever with shaking chills and drenching sweats."  # TODO(verify)
+      - "A bad headache and aching muscles."  # TODO(verify)
+    results:
+      symptoms:  # TODO(verify)
+        text: >-
+          Bouts of shaking chills, then a high fever, then drenching sweats. In between there
+          is headache, aching muscles, nausea and feeling completely wiped out.
+      timeline:  # TODO(verify)
+        text: "It started four days ago, about ten days after flying home from a trip."
+      travel:  # TODO(verify)
+        text: >-
+          Came back two weeks ago from a three-week safari and village stay in rural West
+          Africa.
+      food-water:
+        text: "On the trip ate the local food and drank only bottled water."
+      animals:  # TODO(verify)
+        text: >-
+          Was bitten by mosquitoes on many evenings of the trip, and slept without a bed net
+          on some nights.
+      medical-history:  # TODO(verify)
+        text: >-
+          Healthy. Was prescribed preventive tablets for the trip but stopped taking them after
+          the first week because of an upset stomach.
+      fevers:  # TODO(verify)
+        text: "The fever comes in waves with no clear schedule and has reached 40 °C."
+      temperature:  # TODO(verify)
+        text: "39.8 °C. A high fever, with a fast pulse."
+      eyes:  # TODO(verify)
+        text: "The inner eyelids are pale and the whites have a faint yellow tinge."
+      abdomen:  # TODO(verify)
+        text: "The spleen can be felt below the left ribs and is a little tender."
+      skin:
+        text: "Hot and sweaty. Several healing insect bites on the ankles."
+      blood-count:  # TODO(verify)
+        text: >-
+          Hemoglobin is low and the platelet count is low. White cells are normal. Eosinophils
+          are not raised.
+      blood-smear:  # TODO(verify)
+        text: >-
+          Many red cells contain small, delicate rings. Some rings have two dots, like a pair
+          of headphones, and some cells hold more than one ring. The infected cells are the
+          same size as their neighbors. A few banana-shaped forms are also present.
+        illustration: rings-in-red-cells
+      malaria-rapid-test:  # TODO(verify)
+        text: "Positive for Plasmodium falciparum."
+    treatment:
+      options: [artemether-lumefantrine, metronidazole, albendazole, amoxicillin]
+      correct: artemether-lumefantrine  # TODO(verify)
+      note: >-
+        An artemisinin-based combination such as artemether with lumefantrine is the standard
+        treatment for uncomplicated falciparum malaria. Severe disease is an emergency and
+        needs artesunate into a vein, in hospital.
+    lesson:
+      headline: "Plasmodium falciparum: the deadliest malaria parasite"
+      how_you_get_it: >-  # TODO(verify)
+        Through the bite of an infected female Anopheles mosquito, which feeds mostly between
+        dusk and dawn.
+      what_it_does: >-  # TODO(verify)
+        The parasites first multiply quietly in the liver, then move into red blood cells and
+        burst them, which causes the fevers and the anemia. This species makes infected cells
+        sticky, so they clog small blood vessels, including those in the brain.
+      how_to_avoid_it: >-  # TODO(verify)
+        Sleep under a treated bed net, use repellent, cover up in the evening, and take the
+        preventive tablets for the whole course, including after coming home.
+      fun_fact: >-  # TODO(verify)
+        The word malaria comes from the Italian for "bad air", from the time people blamed the
+        fever on swamp fumes and not on the mosquitoes living there.
+
+  # ---------------------------------------------------------------------------------------------
+  - slug: farm-volunteer-belly-ache
+    diagnosis: ascaris-lumbricoides
+    patient:
+      name: Basil Gardner
+      age: 26
+      sex: M
+      voice: >-
+        Earnest and enthusiastic about organic vegetables, and quite squeamish about anything
+        that wriggles.
+    intake:
+      - "A vague belly ache and poor appetite for three weeks."  # TODO(verify)
+      - "A dry cough and wheeze a couple of months ago that went away on its own."  # TODO(verify)
+    results:
+      symptoms:  # TODO(verify)
+        text: >-
+          A dull ache around the navel that comes and goes, feeling full and slightly sick, and
+          less appetite than usual.
+      timeline:  # TODO(verify)
+        text: >-
+          The belly ache started about three weeks ago. About ten weeks ago there was a week of
+          dry cough, wheezing and mild fever that cleared up by itself.
+      travel:  # TODO(verify)
+        text: >-
+          Spent a month volunteering on a small farm in the rural tropics, and came home about
+          two and a half months ago.
+      food-water:  # TODO(verify)
+        text: >-
+          On the farm ate raw vegetables straight from fields that were fertilized with human
+          waste, often without washing them.
+      daily-life:
+        text: "Keen gardener. Works the soil with bare hands most weekends."
+      bathroom:  # TODO(verify)
+        text: >-
+          Yesterday passed a pale, smooth worm about as long as a pencil. Otherwise the stools
+          are normal.
+      abdomen:  # TODO(verify)
+        text: "Mildly tender around the navel. Not swollen, and nothing feels enlarged."
+      chest:  # TODO(verify)
+        text: "Clear now. No wheeze."
+      blood-count:  # TODO(verify)
+        text: "Eosinophils are raised. The other counts are normal."
+      stool-microscopy:  # TODO(verify)
+        text: >-
+          Oval eggs about 60 micrometers long, with a thick shell and a lumpy, bumpy,
+          golden-brown outer coat. No cysts and no moving organisms seen.
+        illustration: bumpy-shelled-egg
+    treatment:
+      options: [albendazole, metronidazole, praziquantel, amoxicillin]
+      correct: albendazole  # TODO(verify)
+      note: "A single dose of albendazole is the usual treatment. Mebendazole also works."
+    lesson:
+      headline: "Ascaris lumbricoides: the giant roundworm"
+      how_you_get_it: >-  # TODO(verify)
+        By swallowing its eggs from soil contaminated with human feces, often on unwashed
+        vegetables or dirty hands. The eggs need a few weeks in warm soil before they can
+        infect anyone.
+      what_it_does: >-  # TODO(verify)
+        The eggs hatch in the gut. The larvae travel through the blood to the lungs, are
+        coughed up and swallowed, and grow into adults in the small intestine. That lung trip
+        explains the cough weeks before the belly ache. Adults can reach 35 cm, and a large
+        number of them can block the bowel.
+      how_to_avoid_it: >-  # TODO(verify)
+        Wash, peel or cook vegetables grown in soil that may be contaminated. Wash hands after
+        working with soil. Safe toilets break the cycle.
+      fun_fact: >-  # TODO(verify)
+        One female can lay about 200,000 eggs a day, and it is one of the most common human
+        infections in the world.
+
+  # ---------------------------------------------------------------------------------------------
+  - slug: kindergarten-night-itch
+    diagnosis: enterobius-vermicularis
+    patient:
+      name: Paige Turner
+      age: 31
+      sex: F
+      voice: >-
+        A warm, tired kindergarten teacher who talks about the children constantly and is
+        mortified by the whole subject.
+    intake:
+      - "Two weeks of intense itching around the bottom, mostly at night."  # TODO(verify)
+      - "Sleeping badly and feeling irritable."  # TODO(verify)
+    results:
+      symptoms:  # TODO(verify)
+        text: >-
+          Strong itching around the anus that is much worse at night, and restless sleep. No
+          belly pain and no diarrhea.
+      timeline:
+        text: "About two weeks."
+      nights:  # TODO(verify)
+        text: >-
+          The itching wakes the patient around midnight most nights. Once saw tiny white
+          threads, about a centimeter long, moving on the skin there.
+      household:  # TODO(verify)
+        text: >-
+          The patient's five-year-old has been scratching and sleeping badly too, and so have
+          several children in the kindergarten class.
+      daily-life:  # TODO(verify)
+        text: >-
+          Kindergarten teacher. Spends the day among small hands, shared toys and children who
+          bite their nails.
+      animals:
+        text: "A family dog, healthy and treated for worms regularly."
+      skin:  # TODO(verify)
+        text: "Scratch marks and mild redness around the anus. No rash anywhere else."
+      stool-microscopy:  # TODO(verify)
+        text: "No eggs, cysts or organisms seen."
+      tape-test:  # TODO(verify)
+        text: >-
+          Many clear, oval eggs about 55 micrometers long, flattened on one side like the
+          letter D. Each has a thin shell and a folded larva inside.
+        illustration: d-shaped-egg
+    treatment:
+      options: [mebendazole, metronidazole, praziquantel, clotrimazole-cream]
+      correct: mebendazole  # TODO(verify)
+      note: >-
+        One dose, repeated after two weeks, because the medicine kills the worms but not their
+        eggs. The whole household is treated at the same time. Albendazole and pyrantel pamoate
+        also work.
+    lesson:
+      headline: "Enterobius vermicularis: the pinworm"
+      how_you_get_it: >-  # TODO(verify)
+        By swallowing its eggs, which travel on fingers, under nails, on bedding and on toys.
+        It spreads easily among young children and their families.
+      what_it_does: >-  # TODO(verify)
+        The worms live in the large intestine. At night the female crawls out and lays her eggs
+        on the skin around the anus, which causes the itching. Scratching puts eggs on the
+        fingers, and the cycle starts again. That is why a stool sample usually shows nothing
+        and the sticky tape test finds the eggs.
+      how_to_avoid_it: >-  # TODO(verify)
+        Wash hands often, keep nails short, shower in the morning and wash bedding in hot
+        water. Treat everyone in the home together.
+      fun_fact: >-  # TODO(verify)
+        The dog is innocent: this worm infects only humans, so pets do not carry it.

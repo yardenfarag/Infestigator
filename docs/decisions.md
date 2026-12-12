@@ -86,6 +86,18 @@ Open items are listed at the end and move up once agreed.
   There is no cases table.
 - **Why:** One source of truth, reviewable in a PR.
 
+### The gateway refuses requests when Redis is down
+- **What:** If Redis cannot be reached, the gateway answers API requests with 503 ("temporarily
+  unavailable") until it is back. Health checks keep working.
+- **Why:** Redis holds the rate-limit counts, and the rate limit is what protects the paid LLM
+  calls. Without the counts, the safe choice is to pause, not to allow unlimited requests.
+
+### Lab cards answer from the case file until the lab pipeline exists
+- **What:** In step 2 a lab card returns its result straight from the case file, behind one small
+  interface. Step 3 replaces that interface with the real RabbitMQ pipeline.
+- **Why:** The whole game is playable end to end after step 2, and the swap in step 3 touches one
+  place.
+
 ### The browser polls for updates
 - **What:** In phase 1 the web app polls the session endpoint every second.
 - **Why:** Server-sent events would need an extra Redis hop between game and gateway.
@@ -186,6 +198,18 @@ Open items are listed at the end and move up once agreed.
 - **Why:** The test client marks `httpx` as deprecated and asks for `httpx2`, its successor from
   the same author.
 
+### httpx2 for every HTTP call
+- **What:** The gateway calls the game service with `httpx2`, and the game service calls
+  OpenRouter with `httpx2`. The LLM request and response shapes are our own small Pydantic models.
+  The `openai` SDK is not used.
+- **Why:** One HTTP library to learn and configure. Every timeout, retry and token count is our
+  own visible code, which is the point of a hand-written agent loop.
+
+### Step 2 is delivered as four pull requests
+- **What:** (a) content files and their validation, (b) game service, database and the game-logic
+  stub, (c) agents and guardrails, (d) gateway routes.
+- **Why:** Step 2 is too large to review in one go. Each part runs and is tested on its own.
+
 ### Strict type checking everywhere
 - **What:** mypy runs in strict mode on all Python source, not only contracts and mappers.
 - **Why:** One rule for the whole codebase is easier to keep than a list of strict folders, and it
@@ -205,6 +229,30 @@ Open items are listed at the end and move up once agreed.
 
 - **HL7 library:** hl7apy or python-hl7. Decide at step 4 after trying both on our fixtures.
 
-- **When Redis is down:** today the gateway refuses API requests with 503 ("fail closed"), because
-  the rate limiter is what protects the paid LLM calls. The alternative is to let requests through
-  with no limit ("fail open"). Not decided yet; the current behavior stays until it is.
+- **LLM models:** which models play the patient, the game-master and the judge. To be chosen from
+  measurements, not from price lists: step 2 (c) adds a small evaluation that runs our
+  prompt-injection, leak and JSON-validity checks against two or three candidates, and we pick
+  from pass rate, cost and speed. The model names live in one config file.
+- **Facts only reachable by typing:** today every fact a typed question can reach is also on a
+  card. Should some facts be reachable only by asking in your own words, to reward typing?
+
+Proposed in the step 2 (a) pull request, waiting for Yarden's OK:
+
+- **Content is four YAML files:** `diagnosis_catalog.yaml`, `action_catalog.yaml`,
+  `treatment_catalog.yaml` and `cases.yaml`, all under `content/`. The catalogs hold what is the
+  same in every case, so a case only says what is special about it.
+- **The same 24 cards in every case:** 11 interview, 6 exam and 7 lab cards. Each card has a
+  default result ("nothing unusual"), and a case overrides the ones that matter. A case can then
+  be written in about 15 facts, and unhelpful cards still give an answer.
+- **Three organism-specific tests, named on their cards:** a Giardia stool antigen test, a
+  Toxoplasma antibody test and a malaria rapid test. They are negative in the other cases. Ascaris
+  and Enterobius have no such test; they are solved from the microscope description.
+- **The loader refuses content that gives the answer away:** the slug, patient, intake facts,
+  illustration names and every result except the organism-specific tests may not contain the
+  parasite's name, genus, disease or aliases. The same word list will feed the leak filter on the
+  patient agent.
+- **Two malaria species in the selector:** *Plasmodium falciparum* (playable) and *P. vivax*
+  (decoy), so typing "mal" does not end the case. The other species are left out.
+- **The 50 diagnoses, the card texts, the treatments and the five cases themselves.** All are
+  drafts carrying `TODO(verify)`.
+- **PyYAML** as the YAML reader (with `types-pyyaml` for the type checker).
