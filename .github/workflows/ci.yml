@@ -46,7 +46,7 @@ jobs:
         run: uv run python scripts/export_schemas.py --check
 
       # Includes the integration tests. GitHub's runners have Docker, so testcontainers can
-      # start a real Redis for them.
+      # start a real Redis and a real Postgres for them.
       - name: Test
         run: uv run pytest
 
@@ -55,15 +55,22 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
 
-      # Builds the gateway image and starts it with Redis. --wait only returns successfully when
-      # the gateway's health check passes, so this proves the image really runs.
-      - name: Build and start the gateway container
-        run: docker compose up -d --build --wait --wait-timeout 180 gateway
+      # Builds our images and starts them with Redis and Postgres. --wait only returns
+      # successfully when every health check passes, so this proves the images really run. For the
+      # game service that includes migrating the database and loading the content files.
+      - name: Build and start the gateway and game containers
+        run: docker compose up -d --build --wait --wait-timeout 180 gateway game
 
       - name: Call the gateway
         run: |
           curl --fail --silent --show-error --max-time 10 -i http://localhost:8000/readyz
           curl --fail --silent --show-error --max-time 10 -i http://localhost:8000/api/v1/ping
+
+      # Starting a game is not called here yet: it needs game/rules.py, which is still a stub.
+      - name: Call the game service
+        run: |
+          curl --fail --silent --show-error --max-time 10 -i http://localhost:8082/readyz
+          curl --fail --silent --show-error --max-time 10 -i "http://localhost:8082/diagnoses?q=gia"
 
       - name: Show container logs if something failed
         if: failure()
