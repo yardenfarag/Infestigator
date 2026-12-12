@@ -49,6 +49,11 @@ class Diagnosis(ContentModel):
         """Return the first word of the scientific name, for example ``Giardia``."""
         return self.name.split()[0]
 
+    @property
+    def names(self) -> tuple[str, ...]:
+        """Return everything this diagnosis is called: scientific name, disease and aliases."""
+        return (self.name, self.disease, *self.aliases)
+
     @cached_property
     def leak_terms(self) -> frozenset[str]:
         """Return every lowercase term that would give this diagnosis away.
@@ -56,9 +61,7 @@ class Diagnosis(ContentModel):
         The same set is used to check the case files here and, later, to filter what the patient
         agent says, so the two can never disagree.
         """
-        return frozenset(
-            term.casefold() for term in (self.name, self.genus, self.disease, *self.aliases)
-        )
+        return frozenset(term.casefold() for term in (*self.names, self.genus))
 
 
 class ActionKind(StrEnum):

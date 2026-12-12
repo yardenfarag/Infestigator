@@ -44,6 +44,7 @@ testpaths = ["packages", "services"]
 addopts = "--import-mode=importlib --strict-markers -ra"
 markers = [
     "integration: needs Docker; starts real infrastructure with testcontainers",
+    "needs_rules: goes through game/rules.py, which Yarden implements; expected to fail until then",
 ]
 
 [dependency-groups]
@@ -52,6 +53,6 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
-    "testcontainers[redis]>=4.15.0",
+    "testcontainers[postgres,redis]>=4.15.0",
     "types-pyyaml>=6.0.12.20261206",
 ]
