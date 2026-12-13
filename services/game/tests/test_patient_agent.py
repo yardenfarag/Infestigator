@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from game.agents.deadline import Deadline
 from game.agents.guardrails import Guardrails
 from game.agents.patient import ATTEMPTS, PatientAgent, PatientLine, plain_facts
 from game.content import Case, Content, Diagnosis
@@ -11,6 +12,7 @@ from game.llm.scripted import (
     COMPLETION_TOKENS,
     PROMPT_TOKENS,
     ScriptedLlm,
+    Slow,
     cut_off_reply,
     failure,
     text_reply,
@@ -35,10 +37,12 @@ def diagnosis(content: Content, case: Case) -> Diagnosis:
     return content.diagnoses_by_id[case.diagnosis]
 
 
-def speak(llm: ScriptedLlm, content: Content, case: Case, diagnosis: Diagnosis) -> PatientLine:
-    """Run the agent once against a scripted model."""
+def speak(
+    llm: ScriptedLlm, content: Content, case: Case, diagnosis: Diagnosis, *, seconds: float = 5.0
+) -> PatientLine:
+    """Run the agent once against a scripted model, with ``seconds`` until the deadline."""
     agent = PatientAgent(llm, Guardrails(content), CHOICE)
-    return asyncio.run(agent.speak(case, diagnosis, QUESTION, FACTS))
+    return asyncio.run(agent.speak(case, diagnosis, QUESTION, FACTS, Deadline(seconds)))
 
 
 def test_a_clean_reply_is_used(content: Content, case: Case, diagnosis: Diagnosis) -> None:
@@ -100,7 +104,7 @@ def test_the_model_is_never_told_the_diagnosis(content: Content) -> None:
         facts = [content.result_for(case.slug, "symptoms").text]
         agent = PatientAgent(llm, Guardrails(content), CHOICE)
 
-        asyncio.run(agent.speak(case, diagnosis, QUESTION, facts))
+        asyncio.run(agent.speak(case, diagnosis, QUESTION, facts, Deadline(5.0)))
 
         sent = llm.sent_text.casefold()
         assert case.slug not in sent
@@ -205,3 +209,15 @@ def test_a_failed_retry_falls_back(content: Content, case: Case, diagnosis: Diag
 def test_plain_facts_joins_the_facts() -> None:
     """The fallback is the facts as written, one after the other."""
     assert plain_facts(["No fever.", "No chills."]) == "No fever. No chills."
+
+
+def test_a_reply_that_comes_too_late_falls_back(
+    content: Content, case: Case, diagnosis: Diagnosis
+) -> None:
+    """When the deadline passes mid-call the player gets the plain facts, without more waiting."""
+    llm = ScriptedLlm(Slow(text_reply(CLEAN), seconds=5.0))
+
+    line = speak(llm, content, case, diagnosis, seconds=0.05)
+
+    assert (line.text, line.from_model) == (FACTS[0], False)
+    assert [call.outcome for call in line.calls] == ["error"]

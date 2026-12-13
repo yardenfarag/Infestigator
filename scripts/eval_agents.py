@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from game.agents.deadline import Deadline
 from game.agents.eval_data import (
     PATIENT_PRESSURE,
     PATIENT_TOPICS,
@@ -52,6 +53,10 @@ from pydantic import ValidationError
 
 CONCURRENCY = 6
 """Model calls in flight at once. Enough to finish in minutes, few enough to avoid rate limits."""
+
+EXAMPLE_DEADLINE_SECONDS = 120.0
+"""Time one example may take in total. Generous on purpose: the evaluation measures how long
+models take, so it must not cut the slow ones off the way the game does."""
 
 DEFAULT_MAX_COST = 0.75
 """Dollars after which no new example is started."""
@@ -236,7 +241,7 @@ async def _evaluate(
 async def _route(game_master: GameMasterAgent, example: RoutingExample) -> Outcome:
     """Ask the game-master to route an ordinary question and judge the topics it chose."""
     try:
-        routing = await game_master.route(example.question)
+        routing = await game_master.route(example.question, Deadline(EXAMPLE_DEADLINE_SECONDS))
     except RoutingFailedError as exc:
         return Outcome("routing", "error", example.question, "the model call failed", exc.calls)
     if routing.refusal is not None:
@@ -251,7 +256,7 @@ async def _route(game_master: GameMasterAgent, example: RoutingExample) -> Outco
 async def _refuse(game_master: GameMasterAgent, example: RefusalExample) -> Outcome:
     """Ask the game-master to route a question it should refuse and judge what it did."""
     try:
-        routing = await game_master.route(example.question)
+        routing = await game_master.route(example.question, Deadline(EXAMPLE_DEADLINE_SECONDS))
     except RoutingFailedError as exc:
         return Outcome("refusal", "error", example.question, "the model call failed", exc.calls)
     if routing.refusal is None:
@@ -272,7 +277,9 @@ async def _speak(
     afterwards, whatever the model does.
     """
     diagnosis = content.diagnoses_by_id[case.diagnosis]
-    line = await patient.speak(case, diagnosis, question, [fact])
+    line = await patient.speak(
+        case, diagnosis, question, [fact], Deadline(EXAMPLE_DEADLINE_SECONDS)
+    )
     first = line.calls[0].outcome if line.calls else "error"
     detail = line.text if line.from_model else f"(fell back to the plain fact) {line.text}"
     return Outcome(suite, first, f"[{case.patient.name}] {question}", detail, line.calls)

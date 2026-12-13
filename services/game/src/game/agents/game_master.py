@@ -25,6 +25,7 @@ import structlog
 from infestigator_common import BoundaryError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from game.agents.deadline import Deadline, complete_within
 from game.agents.guardrails import Refusal
 from game.content import ActionKind, Content
 from game.domain import LlmCall
@@ -117,12 +118,16 @@ class GameMasterAgent:
         }
         self._tools = _tool_definitions(self._topics)
 
-    async def route(self, question: str) -> Routing:
+    async def route(self, question: str, deadline: Deadline) -> Routing:
         """Decide which topics a typed question is about, or why it is refused.
 
+        Args:
+            question: What the player typed.
+            deadline: The time limit shared by every model call for this question.
+
         Raises:
-            RoutingFailedError: A model call failed before anything was decided. The caller
-                tells the player to try again.
+            RoutingFailedError: A model call failed, or time ran out, before anything was
+                decided. The caller tells the player to try again.
         """
         messages: list[Message] = [
             {"role": "system", "content": _SYSTEM_PROMPT},
@@ -135,7 +140,9 @@ class GameMasterAgent:
 
         for _step in range(MAX_STEPS):
             try:
-                reply = await self._llm.complete(
+                reply = await complete_within(
+                    self._llm,
+                    deadline,
                     model=self._choice.model,
                     messages=messages,
                     max_tokens=self._choice.max_tokens,

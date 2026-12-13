@@ -203,6 +203,7 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY-}
       OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:?set OPENROUTER_BASE_URL in .env}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:?set LLM_TIMEOUT_SECONDS in .env}
+      LLM_DEADLINE_SECONDS: ${LLM_DEADLINE_SECONDS:?set LLM_DEADLINE_SECONDS in .env}
       SESSION_TOKEN_BUDGET: ${SESSION_TOKEN_BUDGET:?set SESSION_TOKEN_BUDGET in .env}
       # CONTENT_DIR is set in the image: the content files are copied into it at build time.
     ports:

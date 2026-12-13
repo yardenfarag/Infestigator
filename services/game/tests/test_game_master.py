@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from game.agents.deadline import Deadline
 from game.agents.game_master import (
     MAX_BAD_CALLS,
     MAX_STEPS,
@@ -14,7 +15,7 @@ from game.agents.game_master import (
 from game.agents.guardrails import Refusal
 from game.content import ActionKind, Content
 from game.llm.models import ModelChoice
-from game.llm.scripted import ScriptedLlm, failure, text_reply, tool_reply
+from game.llm.scripted import ScriptedLlm, Slow, failure, text_reply, tool_reply
 
 CHOICE = ModelChoice(model="test/model", max_tokens=200, temperature=0.0, reasoning_effort="none")
 QUESTION = "Did you travel anywhere?"
@@ -30,9 +31,11 @@ def refuse(reason: str) -> tuple[str, dict[str, str]]:
     return ("refuse_question", {"reason": reason})
 
 
-def route(llm: ScriptedLlm, content: Content, question: str = QUESTION) -> Routing:
-    """Run the agent once against a scripted model."""
-    return asyncio.run(GameMasterAgent(llm, content, CHOICE).route(question))
+def route(
+    llm: ScriptedLlm, content: Content, question: str = QUESTION, *, seconds: float = 5.0
+) -> Routing:
+    """Run the agent once against a scripted model, with ``seconds`` until the deadline."""
+    return asyncio.run(GameMasterAgent(llm, content, CHOICE).route(question, Deadline(seconds)))
 
 
 # --- What the model is offered -----------------------------------------------------------------
@@ -283,3 +286,26 @@ def test_a_failure_after_a_bad_call_keeps_the_earlier_calls(content: Content) ->
         route(llm, content)
 
     assert [call.outcome for call in raised.value.calls] == ["bad_tool_call", "error"]
+
+
+# --- Running out of time -----------------------------------------------------------------------
+
+
+def test_a_first_step_that_takes_too_long_decides_nothing(content: Content) -> None:
+    """Out of time before any topic was chosen: the same as a failed call."""
+    llm = ScriptedLlm(Slow(tool_reply(fact("travel")), seconds=5.0))
+
+    with pytest.raises(RoutingFailedError) as raised:
+        route(llm, content, seconds=0.05)
+
+    assert [call.outcome for call in raised.value.calls] == ["error"]
+
+
+def test_running_out_of_time_after_a_topic_keeps_the_topic(content: Content) -> None:
+    """The topic chosen in time is used; the step that was too slow is dropped."""
+    llm = ScriptedLlm(tool_reply(fact("travel")), Slow(text_reply("DONE"), seconds=5.0))
+
+    routing = route(llm, content, seconds=0.1)
+
+    assert (routing.topics, routing.refusal) == (("travel",), None)
+    assert [call.outcome for call in routing.calls] == ["ok", "error"]

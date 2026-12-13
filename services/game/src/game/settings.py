@@ -43,6 +43,13 @@ class GameSettings(BaseSettings):
     llm_timeout_seconds: float = Field(
         gt=0, description="Longest time to wait for one language-model call."
     )
+    llm_deadline_seconds: float = Field(
+        gt=0,
+        description=(
+            "Longest time one card or typed question may wait for language models in total, "
+            "however many calls it needs. Keep it below the gateway's GAME_SERVICE_TIMEOUT_SECONDS."
+        ),
+    )
     session_token_budget: int = Field(
         gt=0, description="Most language-model tokens one game session may use."
     )

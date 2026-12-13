@@ -65,6 +65,14 @@ Open items are listed at the end and move up once agreed.
   uses 13,000 to 28,000 tokens depending on the model, so 60,000 leaves room for retries and never
   stops an honest player.
 
+### One deadline for all the model calls of a move
+- **What:** A card or typed question gets one time limit for all its language-model calls
+  together. When it runs out, a card shows the plain case fact; a typed question uses the topic
+  it already has, or answers 503 without using the round when nothing was decided yet.
+- **Why:** A question can need up to six calls, each with its own timeout. Added up, that was
+  longer than the gateway waits, so a player could get a timeout for a move that was then played
+  anyway.
+
 ### Models are chosen by measuring them
 - **What:** `scripts/eval_agents.py` runs our own agents, with our own prompts, against candidate
   models and reports routing accuracy, refusals, usable replies, leaks, speed and price. The
@@ -295,7 +303,16 @@ Open items are listed at the end and move up once agreed.
 - **Facts only reachable by typing:** today every fact a typed question can reach is also on a
   card. Should some facts be reachable only by asking in your own words, to reward typing?
 
-Proposed in the step 2 (d) pull request, waiting for Yarden's OK:
+Proposed in the step 2 (e) pull request, waiting for Yarden's OK:
+
+- **12 seconds for all the model calls of one card or typed question.** The follow-up itself was
+  agreed on 2026-12-13; the number is new (`LLM_DEADLINE_SECONDS`). The measured median for a
+  whole question is 1.4 seconds, so 12 only cuts off calls that have gone wrong, and it stays
+  well under the gateway's 30.
+
+## Accepted with their pull requests
+
+Introduced in step 2 (d), approved on 2026-12-13:
 
 - **The gateway forwards, the game service decides.** Seven game routes under `/api/v1` are
   handed to the game service and its answer, error answers included, is handed back unchanged.
@@ -317,8 +334,6 @@ Proposed in the step 2 (d) pull request, waiting for Yarden's OK:
 - **`/api/v1/ping` stays** as a route that answers without the game service.
 - **The HTTP client's own per-request log lines are switched off** in every service. Our own log
   lines already record each call.
-
-## Accepted with their pull requests
 
 Introduced in step 2 (c), approved on 2026-12-13:
 

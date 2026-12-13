@@ -6,7 +6,9 @@ request, which lets a test say "the model answers this, then that" and afterward
 what was sent to it.
 """
 
+import asyncio
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from infestigator_common import Boundary, BoundaryError
@@ -50,6 +52,14 @@ def tool_reply(*calls: tuple[str, dict[str, Any] | str]) -> LlmReply:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class Slow:
+    """A scripted step that takes time: the reply arrives only after ``seconds``."""
+
+    reply: LlmReply
+    seconds: float
+
+
 def failure(message: str = "scripted failure") -> BoundaryError:
     """Build the error the real client raises when a model call fails."""
     return BoundaryError(Boundary.LLM, "ScriptedLlm.complete", message)
@@ -62,8 +72,8 @@ class ScriptedLlm:
         requests: Every call made so far, as the keyword arguments it was made with.
     """
 
-    def __init__(self, *steps: LlmReply | BoundaryError) -> None:
-        """Keep the script: each step is a reply to return or an error to raise."""
+    def __init__(self, *steps: LlmReply | BoundaryError | Slow) -> None:
+        """Keep the script: each step is a reply to return, an error to raise or a slow reply."""
         self._steps = list(steps)
         self.requests: list[dict[str, Any]] = []
 
@@ -100,6 +110,9 @@ class ScriptedLlm:
         step = self._steps.pop(0)
         if isinstance(step, BoundaryError):
             raise step
+        if isinstance(step, Slow):
+            await asyncio.sleep(step.seconds)
+            return step.reply
         return step
 
     @property

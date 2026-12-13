@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import structlog
 
+from game.agents.deadline import Deadline
 from game.agents.game_master import GameMasterAgent, RoutingFailedError
 from game.agents.guardrails import REFUSAL_LINES, Guardrails, Refusal
 from game.agents.patient import PatientAgent, plain_facts
@@ -47,6 +48,7 @@ class Narrator:
         store: SessionStore,
         guardrails: Guardrails,
         token_budget: int,
+        deadline_seconds: float,
         patient: PatientAgent | None,
         game_master: GameMasterAgent | None,
     ) -> None:
@@ -57,6 +59,7 @@ class Narrator:
             store: Where model calls are recorded and token use is read from.
             guardrails: The input check for typed questions.
             token_budget: Most tokens one session may use across all model calls.
+            deadline_seconds: Longest time one card or question may wait for models in total.
             patient: The patient agent, or ``None`` when no API key is configured.
             game_master: The game-master agent, or ``None`` when no API key is configured.
         """
@@ -64,14 +67,28 @@ class Narrator:
         self._store = store
         self._guardrails = guardrails
         self._token_budget = token_budget
+        self._deadline_seconds = deadline_seconds
         self._patient = patient
         self._game_master = game_master
 
-    async def patient_line(self, session: GameSession, question: str, facts: Sequence[str]) -> str:
+    async def patient_line(
+        self,
+        session: GameSession,
+        question: str,
+        facts: Sequence[str],
+        deadline: Deadline | None = None,
+    ) -> str:
         """Return the facts in the patient's own words, or as plain facts when no model is used.
 
         No model is used when no API key is configured or the session has spent its token
         budget. Cards keep working either way.
+
+        Args:
+            session: The game being played.
+            question: What the doctor asked: a card's label or a typed question.
+            facts: The plain facts that answer it.
+            deadline: The time limit to work within. A card leaves it out and gets a fresh one;
+                a typed question passes on what is left of its own after routing.
 
         Raises:
             BoundaryError: The database call failed.
@@ -80,7 +97,9 @@ class Narrator:
             return plain_facts(facts)
         case = self._content.cases_by_slug[session.case_slug]
         diagnosis = self._content.diagnoses_by_id[case.diagnosis]
-        line = await self._patient.speak(case, diagnosis, question, facts)
+        line = await self._patient.speak(
+            case, diagnosis, question, facts, deadline or Deadline(self._deadline_seconds)
+        )
         await self._record(session, line.calls)
         return line.text
 
@@ -92,7 +111,7 @@ class Narrator:
 
         Raises:
             LlmUnavailableError: No API key is configured, or the game-master's model call
-                failed. Nothing was decided, so the player may ask again.
+                failed or ran out of time. Nothing was decided, so the player may ask again.
             BudgetExhaustedError: The session has spent its token budget.
             BoundaryError: The database call failed.
         """
@@ -106,8 +125,10 @@ class Narrator:
         if await self._over_budget(session):
             raise BudgetExhaustedError(str(session.id))
 
+        # One clock for the whole question: routing and the patient's reply share it.
+        deadline = Deadline(self._deadline_seconds)
         try:
-            routing = await self._game_master.route(question)
+            routing = await self._game_master.route(question, deadline)
         except RoutingFailedError as exc:
             await self._record(session, exc.calls)
             raise LlmUnavailableError("the game-master did not answer") from exc
@@ -120,7 +141,7 @@ class Narrator:
         facts = [
             self._content.result_for(session.case_slug, topic).text for topic in routing.topics
         ]
-        text = await self.patient_line(session, question, facts)
+        text = await self.patient_line(session, question, facts, deadline)
         return QuestionAnswer(text, routing.topics, None)
 
     async def _over_budget(self, session: GameSession) -> bool:

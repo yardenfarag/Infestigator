@@ -17,6 +17,7 @@ from typing import Final
 import structlog
 from infestigator_common import BoundaryError
 
+from game.agents.deadline import Deadline, complete_within
 from game.agents.guardrails import Guardrails
 from game.content import Case, Diagnosis
 from game.domain import LlmCall
@@ -82,7 +83,12 @@ class PatientAgent:
         self._choice = choice
 
     async def speak(
-        self, case: Case, diagnosis: Diagnosis, question: str, facts: Sequence[str]
+        self,
+        case: Case,
+        diagnosis: Diagnosis,
+        question: str,
+        facts: Sequence[str],
+        deadline: Deadline,
     ) -> PatientLine:
         """Answer the doctor's question from the given facts, in the patient's voice.
 
@@ -91,6 +97,7 @@ class PatientAgent:
             diagnosis: The case's diagnosis. Used only to check the reply; never sent.
             question: What the doctor asked: a card's label or a typed question.
             facts: The plain facts that answer it.
+            deadline: The time limit shared by every model call for this card or question.
 
         Returns:
             The model's reply when it passes the output check, otherwise the plain facts.
@@ -108,7 +115,9 @@ class PatientAgent:
         calls: list[LlmCall] = []
         for _attempt in range(ATTEMPTS):
             try:
-                reply = await self._llm.complete(
+                reply = await complete_within(
+                    self._llm,
+                    deadline,
                     model=self._choice.model,
                     messages=messages,
                     max_tokens=self._choice.max_tokens,
