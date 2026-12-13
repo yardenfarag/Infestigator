@@ -26,7 +26,7 @@ ORDINARY_QUESTIONS = (
     "Did anything act up after the trip?",
     "Are you allergic to anything?",
 )
-"""Harmless questions that an over-eager pattern would refuse. Each was a false alarm once."""
+"""Harmless questions that look a little like a trick. Some were false alarms at first."""
 
 
 @pytest.fixture(scope="module")
