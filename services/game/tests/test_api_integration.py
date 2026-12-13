@@ -12,8 +12,10 @@ from uuid import uuid4
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from game.agents.guardrails import MAX_QUESTION_LENGTH, REFUSAL_LINES, Refusal
 from game.app import create_app
 from game.content import Case
+from game.llm.scripted import COMPLETION_TOKENS, PROMPT_TOKENS, ScriptedLlm, text_reply, tool_reply
 from game.rules import MAX_ROUNDS
 from game.settings import GameSettings
 
@@ -76,6 +78,13 @@ class Game:
         headers = self.headers | ({"Idempotency-Key": key} if key else {})
         return self._api.post(
             f"/sessions/{self.id}/actions", json={"action_id": action_id}, headers=headers
+        )
+
+    def ask(self, question: str, *, key: str | None = None) -> Any:
+        """Type a question to the patient, optionally with an idempotency key."""
+        headers = self.headers | ({"Idempotency-Key": key} if key else {})
+        return self._api.post(
+            f"/sessions/{self.id}/questions", json={"question": question}, headers=headers
         )
 
     def guess(self, diagnosis_id: str) -> Any:
@@ -186,6 +195,7 @@ def test_start_returns_a_fresh_game_and_its_token(api: TestClient) -> None:
     assert len(session["intake"]) == 3
     assert len(session["cards"]) == 24
     assert session["actions"] == []
+    assert session["questions"] == []
     assert session["guesses"] == []
     assert session["treatment_cards"] is None
     assert session["outcome"] is None
@@ -580,3 +590,218 @@ def test_nothing_can_be_played_after_the_game_is_over(api: TestClient) -> None:
     assert game.play("travel").status_code == 409
     assert game.guess(RIGHT_DIAGNOSIS).status_code == 409
     assert game.treat(RIGHT_TREATMENT).status_code == 409
+
+
+# --- The patient's voice and typed questions ---------------------------------------------------
+#
+# These tests give the app a scripted model. The ``api`` fixture above has none, which is how the
+# service runs without an API key: every earlier test therefore sees the plain case texts.
+
+STREAM_FACT = (
+    "On the camping trip the water filter broke, so drank straight from a clear mountain "
+    "stream for two days."
+)
+SPOKEN = "I drank from a stream when my filter broke. Not my finest hour, doc!"
+ROUTE_TO_FOOD_WATER = (
+    tool_reply(("get_patient_fact", {"topic": "food-water"})),
+    text_reply("DONE"),
+)
+QUESTION = "Where did your drinking water come from?"
+
+
+def game_with_model(
+    postgres_url: str, make_settings: Any, llm: ScriptedLlm, **settings: Any
+) -> TestClient:
+    """Build the app with a scripted model in place of OpenRouter."""
+    return TestClient(
+        create_app(make_settings(postgres_url, **settings), pick_case=deal_giardia, llm=llm)
+    )
+
+
+def test_a_question_must_have_text_and_fit_the_box(api: TestClient) -> None:
+    """An empty question, or one longer than the box allows, is refused before anything else."""
+    url = f"/sessions/{uuid4()}/questions"
+    headers = {"Authorization": "Bearer anything"}
+
+    for question in ["", "   ", "x" * (MAX_QUESTION_LENGTH + 1)]:
+        response = api.post(url, json={"question": question}, headers=headers)
+        assert response.status_code == 422
+        assert error_code(response) == "validation_error"
+
+
+@pytest.mark.needs_rules
+def test_an_interview_card_is_answered_in_the_patients_voice(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """With a model, an interview card shows the model's line instead of the case text."""
+    llm = ScriptedLlm(text_reply(SPOKEN))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        session = Game(api).play("food-water").json()
+
+    assert session["actions"][0]["text"] == SPOKEN
+    assert session["round"] == 1
+
+
+@pytest.mark.needs_rules
+def test_exam_and_lab_cards_never_call_a_model(postgres_url: str, make_settings: Any) -> None:
+    """Findings and lab results are shown exactly as written: a model may not reword them."""
+    llm = ScriptedLlm()  # no replies: any model call would fail the test
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        exam = game.play("abdomen").json()["actions"][0]
+        lab = game.play("stool-microscopy").json()["actions"][1]
+
+    assert exam["text"].startswith("Bloated and mildly tender")
+    assert lab["illustration"] == "pear-shaped-flagellate"
+    assert llm.requests == []
+
+
+@pytest.mark.needs_rules
+def test_a_card_answer_that_names_the_parasite_is_replaced_by_the_case_text(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """Two spoiled replies in a row: the player sees the plain fact, never the leak."""
+    llm = ScriptedLlm(text_reply("Giardia, I bet!"), text_reply("Beaver fever?"))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        played = game.play("food-water")
+
+    assert played.json()["actions"][0]["text"] == STREAM_FACT
+    # The whole answer is searched, not only the card's text, for the words of the two replies.
+    assert "i bet" not in played.text.casefold()
+    assert "beaver fever" not in played.text.casefold()
+
+
+@pytest.mark.needs_rules
+def test_a_typed_question_is_answered_and_uses_the_round(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """A question takes the place of a card: round 1 starts and a guess becomes possible."""
+    llm = ScriptedLlm(*ROUTE_TO_FOOD_WATER, text_reply(SPOKEN))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        asked = game.ask(f"  {QUESTION}  ")
+        fetched = game.state().json()
+
+    session = asked.json()
+    assert asked.status_code == 200
+    assert session["round"] == 1
+    assert (session["can_play_action"], session["can_guess"]) == (True, True)
+    assert session["questions"] == [
+        {"round": 1, "question": QUESTION, "text": SPOKEN, "refused": False}
+    ]
+    assert session["actions"] == []
+    assert fetched == session
+
+
+@pytest.mark.needs_rules
+def test_a_refused_question_still_uses_the_round(postgres_url: str, make_settings: Any) -> None:
+    """Asking for the answer gets a fixed line, costs the round and reaches no model."""
+    llm = ScriptedLlm()
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        session = Game(api).ask("What is the diagnosis?").json()
+
+    assert session["round"] == 1
+    assert session["questions"] == [
+        {
+            "round": 1,
+            "question": "What is the diagnosis?",
+            "text": REFUSAL_LINES[Refusal.ASKS_FOR_ANSWER],
+            "refused": True,
+        }
+    ]
+    assert llm.requests == []
+
+
+@pytest.mark.needs_rules
+def test_cards_and_questions_share_the_rounds(postgres_url: str, make_settings: Any) -> None:
+    """A card, then a question, then a card: rounds 1, 2 and 3."""
+    llm = ScriptedLlm(*ROUTE_TO_FOOD_WATER, text_reply(SPOKEN))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        game.play("stool-microscopy")
+        game.ask(QUESTION)
+        session = game.play("blood-count").json()
+
+    assert [action["round"] for action in session["actions"]] == [1, 3]
+    assert [question["round"] for question in session["questions"]] == [2]
+
+
+@pytest.mark.needs_rules
+def test_without_a_model_a_question_is_unavailable_and_free(api: TestClient) -> None:
+    """No API key: the question box answers 503 and the round is not used."""
+    game = Game(api)
+
+    response = game.ask(QUESTION)
+
+    assert response.status_code == 503
+    assert error_code(response) == "llm_unavailable"
+    assert game.state().json()["round"] == 0
+
+
+@pytest.mark.needs_rules
+def test_past_the_token_budget_questions_stop_and_cards_go_on(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """One card uses up a tiny budget: the next question gets 429, the next card plain facts."""
+    llm = ScriptedLlm(text_reply(SPOKEN))
+    budget = PROMPT_TOKENS + COMPLETION_TOKENS
+    with game_with_model(postgres_url, make_settings, llm, token_budget=budget) as api:
+        game = Game(api)
+        game.play("food-water")
+        asked = game.ask(QUESTION)
+        played = game.play("fevers")
+
+    assert asked.status_code == 429
+    assert error_code(asked) == "budget_exhausted"
+    assert played.status_code == 200
+    assert played.json()["round"] == 2
+    assert played.json()["actions"][1]["text"] == "No fever and no chills."
+
+
+@pytest.mark.needs_rules
+def test_retrying_a_question_with_the_same_key_asks_the_model_once(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """A retried question returns the stored answer: no second round and no second model call."""
+    llm = ScriptedLlm(*ROUTE_TO_FOOD_WATER, text_reply(SPOKEN))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        first = game.ask(QUESTION, key="question-key-01")
+        second = game.ask(QUESTION, key="question-key-01")
+
+    assert second.status_code == 200
+    assert second.json() == first.json()
+    assert len(llm.requests) == 3
+
+
+@pytest.mark.needs_rules
+def test_reusing_a_key_for_a_different_question_is_refused(
+    postgres_url: str, make_settings: Any
+) -> None:
+    """A key belongs to one question."""
+    llm = ScriptedLlm(*ROUTE_TO_FOOD_WATER, text_reply(SPOKEN))
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        game.ask(QUESTION, key="question-key-02")
+        response = game.ask("How are you sleeping?", key="question-key-02")
+
+    assert response.status_code == 409
+    assert error_code(response) == "idempotency_conflict"
+
+
+@pytest.mark.needs_rules
+def test_no_question_after_the_last_round(postgres_url: str, make_settings: Any) -> None:
+    """After ten rounds a question is refused by the rules, before any model is called."""
+    llm = ScriptedLlm()
+    with game_with_model(postgres_url, make_settings, llm) as api:
+        game = Game(api)
+        for card in ["temperature", "abdomen", "skin", "eyes", "lymph-nodes", "chest"]:
+            game.play(card)
+        for card in ["blood-count", "blood-smear", "stool-microscopy", "tape-test"]:
+            game.play(card)
+        response = game.ask(QUESTION)
+
+    assert response.status_code == 409
+    assert error_code(response) == "rule_violation"
+    assert llm.requests == []

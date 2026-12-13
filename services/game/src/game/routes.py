@@ -14,13 +14,16 @@ from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
 from infestigator_common import BoundaryError
 from infestigator_common.web import error_response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from game.agents.guardrails import MAX_QUESTION_LENGTH
 from game.content import ContentId
 from game.content.search import QueryTooShortError, search_diagnoses
 from game.domain import (
+    BudgetExhaustedError,
     IdempotencyConflictError,
     InvalidTokenError,
+    LlmUnavailableError,
     SessionNotFoundError,
     UnknownChoiceError,
 )
@@ -46,6 +49,15 @@ class PlayActionBody(Body):
     """Request to play an action card."""
 
     action_id: ContentId
+
+
+class QuestionBody(Body):
+    """Request to ask the patient a typed question."""
+
+    question: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_LENGTH),
+    ]
 
 
 class GuessBody(Body):
@@ -140,6 +152,19 @@ async def play_action(
     return session_view(service.content, session)
 
 
+@game_router.post("/sessions/{session_id}/questions")
+async def ask_question(
+    session_id: UUID,
+    body: QuestionBody,
+    service: Service,
+    token: Token,
+    idempotency_key: IdempotencyKey = None,
+) -> SessionView:
+    """Ask the patient a typed question. It uses the round, like an action card."""
+    session = await service.ask(session_id, token, body.question, idempotency_key)
+    return session_view(service.content, session)
+
+
 @game_router.post("/sessions/{session_id}/diagnosis")
 async def guess_diagnosis(
     session_id: UUID,
@@ -214,6 +239,24 @@ async def _idempotency_conflict(_request: Request, _exc: Exception) -> JSONRespo
     )
 
 
+async def _llm_unavailable(_request: Request, _exc: Exception) -> JSONResponse:
+    """Answer 503 when a typed question could not be handled. The round was not used."""
+    return error_response(
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "llm_unavailable",
+        "The patient did not catch that. Try again, or play a card.",
+    )
+
+
+async def _budget_exhausted(_request: Request, _exc: Exception) -> JSONResponse:
+    """Answer 429 when the session has used its language-model budget. Cards still work."""
+    return error_response(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        "budget_exhausted",
+        "The patient needs a rest from questions. The cards still work.",
+    )
+
+
 def register_game_error_handlers(app: FastAPI) -> None:
     """Attach the handlers that turn game errors into HTTP errors."""
     app.add_exception_handler(SessionNotFoundError, _session_not_found)
@@ -222,3 +265,5 @@ def register_game_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(QueryTooShortError, _query_too_short)
     app.add_exception_handler(RuleViolationError, _rule_violation)
     app.add_exception_handler(IdempotencyConflictError, _idempotency_conflict)
+    app.add_exception_handler(LlmUnavailableError, _llm_unavailable)
+    app.add_exception_handler(BudgetExhaustedError, _budget_exhausted)

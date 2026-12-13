@@ -13,9 +13,10 @@ from game.rules import GameState
 
 
 class MoveKind(StrEnum):
-    """The three things a player can do in a game."""
+    """What a player can do in a game. A typed question takes the place of an action card."""
 
     ACTION = "action"
+    QUESTION = "question"
     GUESS = "guess"
     TREATMENT = "treatment"
 
@@ -27,9 +28,11 @@ class Move:
     Attributes:
         round: The round the move belongs to.
         kind: What the player did.
-        choice_id: What they chose: an action id, a diagnosis id or a treatment id.
+        choice_id: What they chose: an action id, a diagnosis id or a treatment id. For a typed
+            question it is always ``question``; the text is in ``result``.
         result: What they were shown. For an action: ``text`` and maybe ``illustration``.
-            For a guess or a treatment: ``correct``.
+            For a question: ``question``, ``text``, ``topics`` and ``refusal``. For a guess
+            or a treatment: ``correct``.
         idempotency_key: The key the client sent with the request, if any.
     """
 
@@ -72,6 +75,36 @@ class Change:
     move: Move
 
 
+@dataclass(frozen=True, slots=True)
+class LlmCall:
+    """One call to a language model, for the cost log and the token budget.
+
+    Attributes:
+        agent: Which agent made the call: ``patient`` or ``game_master``.
+        model: OpenRouter model identifier.
+        prompt_tokens: Tokens sent. 0 when the call failed before an answer arrived.
+        completion_tokens: Tokens the model wrote.
+        cost_usd: Price in dollars, when the API reported it.
+        latency_ms: How long the call took. 0 when it failed.
+        outcome: ``ok``, ``error`` (the call failed), ``invalid`` (empty or too long),
+            ``truncated`` (cut off by the token limit), ``leak`` (the reply named a parasite)
+            or ``bad_tool_call``.
+    """
+
+    agent: str
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    cost_usd: float | None
+    latency_ms: float
+    outcome: str
+
+    @property
+    def tokens(self) -> int:
+        """Return the tokens this call counts against a session's budget."""
+        return self.prompt_tokens + self.completion_tokens
+
+
 class SessionNotFoundError(Exception):
     """There is no session with the given id."""
 
@@ -86,3 +119,11 @@ class UnknownChoiceError(Exception):
 
 class IdempotencyConflictError(Exception):
     """An idempotency key was reused for a different move than the one it was first sent with."""
+
+
+class LlmUnavailableError(Exception):
+    """A typed question could not be handled because no language model answered."""
+
+
+class BudgetExhaustedError(Exception):
+    """The session has used all the language-model tokens it is allowed."""

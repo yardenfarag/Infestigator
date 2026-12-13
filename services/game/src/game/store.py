@@ -9,12 +9,12 @@ from collections.abc import Callable, Sequence
 from uuid import UUID
 
 from infestigator_common import Boundary, BoundaryError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from game.db.tables import MoveRow, SessionRow
-from game.domain import Change, GameSession, Move, MoveKind, SessionNotFoundError
+from game.db.tables import LlmCallRow, MoveRow, SessionRow
+from game.domain import Change, GameSession, LlmCall, Move, MoveKind, SessionNotFoundError
 from game.rules import GameState, GameStatus
 
 Decide = Callable[[GameSession], Change | None]
@@ -139,6 +139,49 @@ class SessionStore:
                 )
         except _DATABASE_ERRORS as exc:
             raise BoundaryError(Boundary.DATABASE, "SessionStore.update", exc) from exc
+
+    async def record_llm_calls(self, session_id: UUID, calls: Sequence[LlmCall]) -> None:
+        """Store language-model calls made for a session.
+
+        Raises:
+            BoundaryError: The database call failed.
+        """
+        try:
+            async with self._sessions() as db, db.begin():
+                db.add_all(
+                    LlmCallRow(
+                        session_id=session_id,
+                        agent=call.agent,
+                        model=call.model,
+                        prompt_tokens=call.prompt_tokens,
+                        completion_tokens=call.completion_tokens,
+                        cost_usd=call.cost_usd,
+                        latency_ms=round(call.latency_ms),
+                        outcome=call.outcome,
+                    )
+                    for call in calls
+                )
+        except _DATABASE_ERRORS as exc:
+            raise BoundaryError(Boundary.DATABASE, "SessionStore.record_llm_calls", exc) from exc
+
+    async def tokens_spent(self, session_id: UUID) -> int:
+        """Return how many language-model tokens a session has used so far.
+
+        Raises:
+            BoundaryError: The database call failed.
+        """
+        try:
+            async with self._sessions() as db:
+                total = await db.scalar(
+                    select(
+                        func.coalesce(
+                            func.sum(LlmCallRow.prompt_tokens + LlmCallRow.completion_tokens), 0
+                        )
+                    ).where(LlmCallRow.session_id == session_id)
+                )
+                return int(total or 0)
+        except _DATABASE_ERRORS as exc:
+            raise BoundaryError(Boundary.DATABASE, "SessionStore.tokens_spent", exc) from exc
 
 
 async def _moves_of(db: AsyncSession, session_id: UUID) -> Sequence[MoveRow]:

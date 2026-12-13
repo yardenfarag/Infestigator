@@ -34,14 +34,24 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             )
 
 
-def _make_settings(database_url: str, *, timeout_seconds: float = 5.0) -> GameSettings:
-    """Build game settings for a test, without reading any environment variables."""
+def _make_settings(
+    database_url: str, *, timeout_seconds: float = 5.0, token_budget: int = 60_000
+) -> GameSettings:
+    """Build game settings for a test, without reading any environment variables.
+
+    There is no API key, so no test can call a real language model by accident. Tests that need
+    agents pass a scripted model client to ``create_app``.
+    """
     return GameSettings(
         log_level="INFO",
         game_database_url=database_url,
         database_timeout_seconds=timeout_seconds,
         game_port=8082,
         content_dir=CONTENT_DIR,
+        openrouter_api_key=None,
+        openrouter_base_url="http://openrouter.invalid/api/v1",
+        llm_timeout_seconds=5.0,
+        session_token_budget=token_budget,
         _env_file=None,
     )
 
