@@ -9,7 +9,9 @@ microservices, a message queue, durable workflows, HL7v2 and FHIR, observability
 of language models. All patient data is synthetic.
 
 > Status: step 2 of 8, in progress. The infrastructure, the shared message contracts, the gateway
-> skeleton and the game content (as unverified drafts) exist. There is no game to play yet.
+> skeleton, the game content (as unverified drafts) and the game service exist. A game cannot be
+> played yet: the rules in `services/game/src/game/rules.py` are still to be written, and the
+> gateway does not forward to the game service yet.
 
 ## Architecture
 
@@ -39,7 +41,7 @@ Built so far: `gateway`, Redis rate limiting, and the infrastructure containers.
 | Path | What it is |
 |---|---|
 | `services/gateway` | Public REST API: correlation IDs, rate limiting, validation, health checks |
-| `services/game` | Game service. So far: the content models and the rules content must follow |
+| `services/game` | Game service: sessions, action cards, guesses and treatment, stored in Postgres |
 | `content/` | The game's content as YAML: 50 diagnoses, the action cards, treatments and the cases |
 | `packages/contracts` | The messages services send each other, as versioned Pydantic models |
 | `packages/common` | Code every service shares: boundary errors, JSON logging, correlation IDs |
@@ -62,6 +64,7 @@ Then:
 |---|---|
 | Gateway API docs | http://localhost:8000/docs |
 | Gateway health | http://localhost:8000/healthz and http://localhost:8000/readyz |
+| Game service API docs | http://localhost:8082/docs |
 | RabbitMQ UI | http://localhost:15672 |
 | Temporal UI | http://localhost:8233 |
 | S3 console (RustFS) | http://localhost:9001 |
@@ -84,7 +87,7 @@ Stop everything with `docker compose down`. Add `-v` to also delete the stored d
 ## Run the tests
 
 You need [uv](https://docs.astral.sh/uv/) and a running Docker (the integration tests start their
-own throwaway Redis).
+own throwaway Redis and Postgres).
 
 ```sh
 uv sync --all-packages
@@ -103,6 +106,10 @@ uv run python scripts/export_schemas.py --check
 
 After changing a model in `packages/contracts`, re-export the JSON Schemas with
 `uv run python scripts/export_schemas.py` and commit the result.
+
+After changing a table in `services/game/src/game/db/tables.py`, create a migration with
+`uv run python -m game.db.migrate revision "what changed"` and commit it. A test fails when the
+tables and the migrations disagree.
 
 After editing a file in `content/`, check it with `uv run pytest services/game`. The tests load the
 real files and list every broken rule, for example a case that names its own parasite.

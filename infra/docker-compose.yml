@@ -177,6 +177,34 @@ services:
       timeout: 5s
       retries: 6
 
+  game:
+    build:
+      context: .
+      dockerfile: services/game/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:?set LOG_LEVEL in .env}
+      # Inside Docker's network, Postgres is reached by its service name, not localhost, so the
+      # URL is put together here and GAME_DATABASE_URL from .env is only used outside Docker.
+      GAME_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      DATABASE_TIMEOUT_SECONDS: ${DATABASE_TIMEOUT_SECONDS:?set DATABASE_TIMEOUT_SECONDS in .env}
+      GAME_PORT: ${GAME_PORT:?set GAME_PORT in .env}
+      # CONTENT_DIR is set in the image: the content files are copied into it at build time.
+    ports:
+      - "${GAME_PORT}:${GAME_PORT}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Longer than the service's own graceful shutdown time (20 seconds).
+    stop_grace_period: 30s
+    healthcheck:
+      # Python reads the port from the container's own environment.
+      test:
+        - CMD-SHELL
+        - python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['GAME_PORT'] + '/readyz', timeout=2)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
 volumes:
   postgres-data:
   rabbitmq-data:

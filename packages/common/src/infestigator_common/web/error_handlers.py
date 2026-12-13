@@ -15,12 +15,14 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from infestigator_common import CORRELATION_HEADER, Boundary, BoundaryError, get_correlation_id
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from infestigator_common import CORRELATION_HEADER, Boundary, BoundaryError, get_correlation_id
 
 log = structlog.get_logger(__name__)
 
 _CODES_BY_STATUS: dict[int, str] = {
+    HTTPStatus.UNAUTHORIZED: "unauthorized",
     HTTPStatus.NOT_FOUND: "not_found",
     HTTPStatus.METHOD_NOT_ALLOWED: "method_not_allowed",
     HTTPStatus.TOO_MANY_REQUESTS: "rate_limited",

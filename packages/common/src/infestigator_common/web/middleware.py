@@ -3,14 +3,15 @@
 import time
 
 import structlog
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
 from infestigator_common import (
     CORRELATION_HEADER,
     is_valid_correlation_id,
     new_correlation_id,
     set_correlation_id,
 )
-from starlette.datastructures import Headers, MutableHeaders
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 log = structlog.get_logger(__name__)
 

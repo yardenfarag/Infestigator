@@ -205,6 +205,28 @@ Open items are listed at the end and move up once agreed.
 - **Why:** One HTTP library to learn and configure. Every timeout, retry and token count is our
   own visible code, which is the point of a hand-written agent loop.
 
+### SQLAlchemy, asyncpg and Alembic for Postgres
+- **What:** The game service talks to Postgres through SQLAlchemy 2 (async) with the asyncpg
+  driver. Alembic creates and changes the tables through migration scripts. A test fails when the
+  migrations and the table models disagree.
+- **Why:** SQLAlchemy and Alembic are the standard pair in Python backends. asyncpg ships a
+  ready-built package for Python 3.14.
+
+### Session tokens are random and stored hashed
+- **What:** Starting a game returns a random token. The browser sends it as
+  `Authorization: Bearer <token>` with every request for that game. The database stores only
+  the token's SHA-256 hash.
+- **Why:** Sessions are anonymous, so the token is the only proof that a request comes from the
+  player who started the game. Storing a hash means a database leak does not hand out games. A
+  signed token (JWT) would add a signing secret and a library for no gain here.
+
+### Game rules live in one pure module
+- **What:** `services/game/src/game/rules.py` holds the round counter, the win and lose states
+  and the scoring formula as four functions with no database or web code. Yarden implements
+  them; Claude supplies the signatures, the documentation and the tests.
+- **Why:** Pure rules are easy to test and to explain, and the service around them cannot bend
+  them.
+
 ### Step 2 is delivered as four pull requests
 - **What:** (a) content files and their validation, (b) game service, database and the game-logic
   stub, (c) agents and guardrails, (d) gateway routes.
@@ -236,7 +258,33 @@ Open items are listed at the end and move up once agreed.
 - **Facts only reachable by typing:** today every fact a typed question can reach is also on a
   card. Should some facts be reachable only by asking in your own words, to reward typing?
 
-Proposed in the step 2 (a) pull request, waiting for Yarden's OK:
+Proposed in the step 2 (b) pull request, waiting for Yarden's OK:
+
+- **Web code shared through `packages/common`:** the correlation ID middleware and the error
+  response shape moved from the gateway to `infestigator_common.web`, so the game service uses
+  the same code. `packages/common` now depends on FastAPI.
+- **Migrations run when the game service starts.** One less step to forget while one copy of the
+  service runs. With several copies it would become a separate step that runs once.
+- **Only the tables this step uses:** `sessions` and `moves`. The other tables from the original
+  proposal (`lab_orders`, `llm_calls`, `processed_messages`) arrive with the step that needs them.
+- **One row lock per move:** a move loads the session with `SELECT ... FOR UPDATE`, applies the
+  rules and saves, in one transaction. Two requests for the same game run one after the other.
+- **Idempotency keys on moves:** a request may carry an `Idempotency-Key` header. Sending the
+  same request again with the same key returns the same game and does not play a second round.
+- **Diagnosis search matches the start of a word only.** "gia" finds Giardia, but "sis" finds
+  nothing. Matching anywhere would let a three-letter ending such as "sis" list most of the
+  catalog.
+- **A `choosing_treatment` status** between a correct diagnosis and the end of the game, and a
+  `POST /sessions/{id}/treatment` route for the pick.
+- **Until the agents exist, interview cards answer with the plain fact from the case file.** Part
+  (c) puts the patient agent in between.
+- **Rule tests are "expected to fail" until the rules are written.** Tests that reach
+  `game/rules.py` are reported as xfailed while it raises `NotImplementedError`, so CI stays
+  green, and run for real once it is implemented.
+- **One Dockerfile per service.** The game's is a near copy of the gateway's. Worth merging into
+  one shared Dockerfile when the third service arrives?
+
+Introduced in step 2 (a), merged on 2026-12-12 with no changes requested:
 
 - **Content is four YAML files:** `diagnosis_catalog.yaml`, `action_catalog.yaml`,
   `treatment_catalog.yaml` and `cases.yaml`, all under `content/`. The catalogs hold what is the
