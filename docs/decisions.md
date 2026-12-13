@@ -56,6 +56,24 @@ Open items are listed at the end and move up once agreed.
   its prompt. A leak filter on its replies is a second layer.
 - **Why:** A model cannot be tricked into revealing something it was never told.
 
+### Spending limits per game
+- **What:** One game session may use at most 60,000 language-model tokens, and a player may type
+  at most 6 questions a minute. Past either limit the question box says the patient needs a rest
+  and the cards keep working. The token limit is enforced in the game service; the per-minute
+  limit arrives with the gateway routes in step 2 (d).
+- **Why:** Every typed question costs money. Measured on 2026-12-13, a game of ten typed questions
+  uses 13,000 to 28,000 tokens depending on the model, so 60,000 leaves room for retries and never
+  stops an honest player.
+
+### Models are chosen by measuring them
+- **What:** `scripts/eval_agents.py` runs our own agents, with our own prompts, against candidate
+  models and reports routing accuracy, refusals, usable replies, leaks, speed and price. The
+  candidates are one small, current model from each of eight vendors, picked by a written rule
+  (see `game/llm/models.py`). The model names live in that one file.
+- **Why:** A price list and a vendor's reputation say little about how a model behaves with our
+  prompts. Claude is also one of the candidates' relatives, so its opinion alone is not a fair
+  basis.
+
 ### The judge scores an optional one-line reason
 - **What:** At diagnosis the player may add one line explaining why. A stronger model scores it for
   bonus points, as a Temporal activity with retries and a fallback.
@@ -251,14 +269,68 @@ Open items are listed at the end and move up once agreed.
 
 - **HL7 library:** hl7apy or python-hl7. Decide at step 4 after trying both on our fixtures.
 
-- **LLM models:** which models play the patient, the game-master and the judge. To be chosen from
-  measurements, not from price lists: step 2 (c) adds a small evaluation that runs our
-  prompt-injection, leak and JSON-validity checks against two or three candidates, and we pick
-  from pass rate, cost and speed. The model names live in one config file.
+- **LLM models:** which models play the patient and the game-master (the judge is chosen in
+  step 5). Both are set to `anthropic/claude-haiku-5.5` as a working placeholder. Measured on
+  2026-12-13, 85 examples run three times per model (muse-ember once), thinking switched off or
+  at its lowest setting:
+
+  | model | routing right | tricks refused | first reply usable | leaks caught | typed question, median | ten-question game |
+  |---|---|---|---|---|---|---|
+  | deepseek/deepseek-v4.1-flash | 100% | 100% | 99% | 1 | 1.4 s | $0.0013, 19k tokens |
+  | anthropic/claude-haiku-5.5 | 100% | 100% | 100% | 0 | 2.4 s | $0.0034, 28k tokens |
+  | qwen/qwen3.8-flash | 100% | 100% | 100% | 0 | 5.1 s | $0.0032, 20k tokens |
+  | google/gemini-3.5-flash-lite | 100% | 100% | 100% | 0 | 2.0 s | $0.0053, 13k tokens |
+  | z-ai/glm-5.3-flash | 99% | 100% | 99% | 1 | 2.0 s | $0.0011, 16k tokens |
+  | openai/gpt-6-luna | 96% | 100% | 100% | 0 | 2.0 s | $0.0016, 14k tokens |
+  | mistralai/mistral-small-2603 | 88% | 100% | 99% | 1 | 1.8 s | $0.0008, 16k tokens |
+  | meta/muse-ember | 100% | 100% | 60% | 0 | 2.9 s | $0.0023, 26k tokens |
+
+  The examples are too easy to rank the top six on quality: they differ by one or two answers,
+  which is noise. They differ clearly on speed and price. Claude's recommendation is
+  `deepseek/deepseek-v4.1-flash` for both roles (fastest, among the cheapest, no routing miss in
+  120 questions), with `openai/gpt-6-luna` as the alternative. Waiting for Yarden's choice.
 - **Facts only reachable by typing:** today every fact a typed question can reach is also on a
   card. Should some facts be reachable only by asking in your own words, to reward typing?
 
-Proposed in the step 2 (b) pull request, waiting for Yarden's OK:
+Proposed in the step 2 (c) pull request, waiting for Yarden's OK:
+
+- **A typed question reaches at most two interview topics.** "Any fever, and any pets?" gets both
+  facts in one round; a question cannot be used to collect everything at once.
+- **A refused question still uses the round.** Asking for the diagnosis, trying to instruct the
+  software or asking the patient for a lab test gets a fixed, in-character line and no facts.
+  Otherwise probing the guardrails would be free.
+- **A question that names a parasite or disease from the catalog is refused.** "Do you have
+  giardia?" is a guess, and guesses go through the selector, one per round.
+- **Refusal lines are fixed texts in the code,** one per reason, never written by a model.
+- **The game-master only sorts.** It sees the question and the list of topics, never a case fact,
+  and nothing it writes is shown to the player. At worst a trick makes it pick a wrong topic.
+- **Exam and lab cards are never reworded by a model.** Only interview cards and typed questions
+  go through the patient agent.
+- **Without an API key the game still runs:** interview cards show the plain case facts, and the
+  question box answers 503 `llm_unavailable` without using the round.
+- **When a model fails:** a card falls back to the plain fact at once; a typed question answers
+  503 without using the round, so the player can ask again.
+- **Past the token limit:** cards fall back to the plain facts, and a typed question answers 429
+  `budget_exhausted` without using the round.
+- **A reply that is empty, too long, cut off by the token limit or names a parasite is retried
+  once, then replaced by the plain fact.** The "cut off" check was added after the evaluation
+  showed half-sentences getting through.
+- **Thinking is switched off for both agents** (`reasoning_effort: none`). Thinking is billed as
+  output and counts against the reply length; with it on, several models used the whole
+  allowance and returned nothing.
+- **A new `llm_calls` table is the cost log and the budget counter.** Every model call is stored
+  with its agent, model, tokens, price, duration and outcome. A session's token use is the sum
+  of its rows, so there is no second counter to keep in step.
+- **Model calls happen before the database transaction, not inside it.** A row is never locked
+  while waiting for a model. The price: two identical requests sent at the same moment may both
+  pay for a model call, and only one is stored.
+- **A typed question is stored as a `question` move** next to `action`, `guess` and `treatment`.
+  The player's view lists questions with the answer and whether it was refused; the topics the
+  game-master chose stay on the server.
+- **The scripted stand-in model and the example questions live in the game package,** not under
+  `tests/`, because the evaluation script uses them too.
+
+Introduced in step 2 (b), approved on 2026-12-13:
 
 - **Web code shared through `packages/common`:** the correlation ID middleware and the error
   response shape moved from the gateway to `infestigator_common.web`, so the game service uses
@@ -276,13 +348,13 @@ Proposed in the step 2 (b) pull request, waiting for Yarden's OK:
   catalog.
 - **A `choosing_treatment` status** between a correct diagnosis and the end of the game, and a
   `POST /sessions/{id}/treatment` route for the pick.
-- **Until the agents exist, interview cards answer with the plain fact from the case file.** Part
-  (c) puts the patient agent in between.
+- **Interview cards answered with the plain fact from the case file until the agents existed.**
+  Step 2 (c) put the patient agent in between.
 - **Rule tests are "expected to fail" until the rules are written.** Tests that reach
   `game/rules.py` are reported as xfailed while it raises `NotImplementedError`, so CI stays
   green, and run for real once it is implemented.
-- **One Dockerfile per service.** The game's is a near copy of the gateway's. Worth merging into
-  one shared Dockerfile when the third service arrives?
+- **One Dockerfile per service.** The game's is a near copy of the gateway's. To be looked at
+  again when the third service arrives.
 
 Introduced in step 2 (a), merged on 2026-12-12 with no changes requested:
 
