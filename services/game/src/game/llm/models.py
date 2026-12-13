@@ -1,8 +1,8 @@
 """Which language model plays which role. THE one place to change a model.
 
-Model names are OpenRouter identifiers. The choice is made from measurements: run
-``uv run python scripts/eval_agents.py`` to compare candidates on our own checks before changing
-a line here.
+Model names are OpenRouter identifiers. The choice was made from measurements; the table is in
+``docs/decisions.md``. Run ``uv run python scripts/eval_agents.py`` to compare candidates on our
+own checks before changing a line here.
 """
 
 from dataclasses import dataclass
@@ -29,12 +29,12 @@ class ModelChoice:
 
 
 PATIENT: Final = ModelChoice(
-    model="anthropic/claude-haiku-5.5", max_tokens=160, temperature=0.8, reasoning_effort="none"
+    model="deepseek/deepseek-v4.1-flash", max_tokens=160, temperature=0.8, reasoning_effort="none"
 )
 """Puts case facts into the patient's own words. Varied wording is wanted here."""
 
 GAME_MASTER: Final = ModelChoice(
-    model="anthropic/claude-haiku-5.5", max_tokens=200, temperature=0.0, reasoning_effort="none"
+    model="deepseek/deepseek-v4.1-flash", max_tokens=200, temperature=0.0, reasoning_effort="none"
 )
 """Decides what a typed question is about. Predictable routing is wanted here."""
 

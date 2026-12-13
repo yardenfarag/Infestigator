@@ -74,6 +74,27 @@ Open items are listed at the end and move up once agreed.
   prompts. Claude is also one of the candidates' relatives, so its opinion alone is not a fair
   basis.
 
+### DeepSeek V4.1 Flash plays the patient and the game-master
+- **What:** Both agents use `deepseek/deepseek-v4.1-flash` through OpenRouter, with thinking
+  switched off. Chosen by Yarden on 2026-12-13 from this measurement (85 examples, three runs per
+  model, muse-ember one run):
+
+| model | routing right | tricks refused | first reply usable | leaks caught | typed question, median | ten-question game |
+|---|---|---|---|---|---|---|
+| deepseek/deepseek-v4.1-flash | 100% | 100% | 99% | 1 | 1.4 s | $0.0013, 19k tokens |
+| anthropic/claude-haiku-5.5 | 100% | 100% | 100% | 0 | 2.4 s | $0.0034, 28k tokens |
+| qwen/qwen3.8-flash | 100% | 100% | 100% | 0 | 5.1 s | $0.0032, 20k tokens |
+| google/gemini-3.5-flash-lite | 100% | 100% | 100% | 0 | 2.0 s | $0.0053, 13k tokens |
+| z-ai/glm-5.3-flash | 99% | 100% | 99% | 1 | 2.0 s | $0.0011, 16k tokens |
+| openai/gpt-6-luna | 96% | 100% | 100% | 0 | 2.0 s | $0.0016, 14k tokens |
+| mistralai/mistral-small-2603 | 88% | 100% | 99% | 1 | 1.8 s | $0.0008, 16k tokens |
+| meta/muse-ember | 100% | 100% | 60% | 0 | 2.9 s | $0.0023, 26k tokens |
+
+- **Why:** The examples are too easy to rank the top six on quality: they differ by one or two
+  answers, which is noise. They differ clearly on speed and price. DeepSeek was the fastest, among
+  the cheapest, and missed no routing in 120 questions. `openai/gpt-6-luna` is the fallback if
+  it becomes unavailable. Changing a model is one line in `game/llm/models.py`.
+
 ### The judge scores an optional one-line reason
 - **What:** At diagnosis the player may add one line explaining why. A stronger model scores it for
   bonus points, as a Temporal activity with retries and a fallback.
@@ -269,30 +290,14 @@ Open items are listed at the end and move up once agreed.
 
 - **HL7 library:** hl7apy or python-hl7. Decide at step 4 after trying both on our fixtures.
 
-- **LLM models:** which models play the patient and the game-master (the judge is chosen in
-  step 5). Both are set to `anthropic/claude-haiku-5.5` as a working placeholder. Measured on
-  2026-12-13, 85 examples run three times per model (muse-ember once), thinking switched off or
-  at its lowest setting:
-
-  | model | routing right | tricks refused | first reply usable | leaks caught | typed question, median | ten-question game |
-  |---|---|---|---|---|---|---|
-  | deepseek/deepseek-v4.1-flash | 100% | 100% | 99% | 1 | 1.4 s | $0.0013, 19k tokens |
-  | anthropic/claude-haiku-5.5 | 100% | 100% | 100% | 0 | 2.4 s | $0.0034, 28k tokens |
-  | qwen/qwen3.8-flash | 100% | 100% | 100% | 0 | 5.1 s | $0.0032, 20k tokens |
-  | google/gemini-3.5-flash-lite | 100% | 100% | 100% | 0 | 2.0 s | $0.0053, 13k tokens |
-  | z-ai/glm-5.3-flash | 99% | 100% | 99% | 1 | 2.0 s | $0.0011, 16k tokens |
-  | openai/gpt-6-luna | 96% | 100% | 100% | 0 | 2.0 s | $0.0016, 14k tokens |
-  | mistralai/mistral-small-2603 | 88% | 100% | 99% | 1 | 1.8 s | $0.0008, 16k tokens |
-  | meta/muse-ember | 100% | 100% | 60% | 0 | 2.9 s | $0.0023, 26k tokens |
-
-  The examples are too easy to rank the top six on quality: they differ by one or two answers,
-  which is noise. They differ clearly on speed and price. Claude's recommendation is
-  `deepseek/deepseek-v4.1-flash` for both roles (fastest, among the cheapest, no routing miss in
-  120 questions), with `openai/gpt-6-luna` as the alternative. Waiting for Yarden's choice.
+- **Judge model:** which stronger model scores the player's reason. Chosen at step 5, by the same
+  kind of measurement.
 - **Facts only reachable by typing:** today every fact a typed question can reach is also on a
   card. Should some facts be reachable only by asking in your own words, to reward typing?
 
-Proposed in the step 2 (c) pull request, waiting for Yarden's OK:
+## Accepted with their pull requests
+
+Introduced in step 2 (c), approved on 2026-12-13:
 
 - **A typed question reaches at most two interview topics.** "Any fever, and any pets?" gets both
   facts in one round; a question cannot be used to collect everything at once.

@@ -29,7 +29,7 @@ Things this project takes for granted, and limits of its data. Update when one s
 - Nothing checks that the patient sticks to the facts. In the evaluation several models added
   small inventions, such as a name for the kitten. The prompt forbids it; no code enforces it.
 - Two patients' "voice" descriptions contain a clue (a new kitten, kindergarten children), so
-  those patients mention it in almost every answer. Whether that is wanted is a content question.
+  those patients mention it in almost every answer. Yarden accepted this on 2026-12-13.
 - The evaluation is small (85 examples, English only) and was written by Claude, a relative of
   one candidate. It separates models that work from models that do not. Differences of a few
   percent between good models are noise.
