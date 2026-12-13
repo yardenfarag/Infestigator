@@ -70,3 +70,7 @@ def configure_logging(service: str, level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level.upper())
+    # The HTTP client logs one INFO line per request it makes. Those calls already show in our
+    # own lines ("llm_call" in the game service, "request_finished" in the gateway), so only its
+    # warnings and errors are kept.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
