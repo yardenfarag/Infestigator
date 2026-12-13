@@ -24,6 +24,7 @@ from game.llm.scripted import (
     COMPLETION_TOKENS,
     PROMPT_TOKENS,
     ScriptedLlm,
+    Slow,
     failure,
     text_reply,
     tool_reply,
@@ -80,6 +81,7 @@ def play[T](
     *,
     llm: ScriptedLlm | None,
     token_budget: int = 60_000,
+    deadline_seconds: float = 5.0,
 ) -> T:
     """Start a session, build a narrator (with agents when ``llm`` is given) and run ``work``."""
 
@@ -104,6 +106,7 @@ def play[T](
                 store,
                 guardrails,
                 token_budget,
+                deadline_seconds,
                 patient=PatientAgent(llm, guardrails, CHOICE) if llm else None,
                 game_master=GameMasterAgent(llm, content, CHOICE) if llm else None,
             )
@@ -361,3 +364,43 @@ def test_a_failed_game_master_call_is_unavailable_and_recorded(
     with pytest.raises(LlmUnavailableError):
         play(postgres_url, content, work, llm=llm)
     assert seen == [[("game_master", "error", 0)]]
+
+
+def test_routing_and_reply_share_one_deadline(postgres_url: str, content: Content) -> None:
+    """Routing used most of the time, so the patient's slow reply is dropped for the plain fact.
+
+    With a clock per agent the slow reply would have been waited for.
+    """
+    llm = ScriptedLlm(
+        Slow(tool_reply(("get_patient_fact", {"topic": "food-water"})), seconds=0.25),
+        text_reply("DONE"),
+        Slow(text_reply(SPOKEN), seconds=0.25),
+    )
+
+    async def work(scene: Scene) -> tuple[QuestionAnswer, Recorded]:
+        """Ask one question with 0.4 seconds for everything."""
+        answer = await scene.narrator.answer_question(scene.session, "What did you drink?")
+        return answer, await scene.recorded()
+
+    answer, recorded = play(postgres_url, content, work, llm=llm, deadline_seconds=0.4)
+
+    assert answer == QuestionAnswer(text=STREAM_FACT, topics=("food-water",), refusal=None)
+    assert [(agent, outcome) for agent, outcome, _ in recorded] == [
+        ("game_master", "ok"),
+        ("game_master", "ok"),
+        ("patient", "error"),
+    ]
+
+
+def test_a_question_out_of_time_before_routing_is_unavailable(
+    postgres_url: str, content: Content
+) -> None:
+    """Nothing was decided in time: the player is asked to try again, and the round is kept."""
+    llm = ScriptedLlm(Slow(tool_reply(("get_patient_fact", {"topic": "nights"})), seconds=5.0))
+
+    async def work(scene: Scene) -> None:
+        """Ask one question with almost no time."""
+        await scene.narrator.answer_question(scene.session, "How are you sleeping?")
+
+    with pytest.raises(LlmUnavailableError):
+        play(postgres_url, content, work, llm=llm, deadline_seconds=0.05)

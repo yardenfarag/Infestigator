@@ -51,6 +51,7 @@ def _make_settings(
         openrouter_api_key=None,
         openrouter_base_url="http://openrouter.invalid/api/v1",
         llm_timeout_seconds=5.0,
+        llm_deadline_seconds=5.0,
         session_token_budget=token_budget,
         _env_file=None,
     )

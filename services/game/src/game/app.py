@@ -76,6 +76,7 @@ def create_app(
                 store,
                 guardrails,
                 resolved.session_token_budget,
+                resolved.llm_deadline_seconds,
                 patient=PatientAgent(client, guardrails, models.PATIENT) if client else None,
                 game_master=GameMasterAgent(client, content, models.GAME_MASTER)
                 if client

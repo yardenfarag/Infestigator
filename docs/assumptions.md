@@ -49,11 +49,10 @@ Things this project takes for granted, and limits of its data. Update when one s
   finally caps a single client is the per-client limit (180 requests a minute) together with the
   token budget of each session. Measured on 2026-12-13 a typed question costs about a hundredth
   of a cent, so the worst case for one client is a few cents a minute.
-- A typed question can take up to six model calls (four routing steps, two patient tries), each
-  with its own timeout of `LLM_TIMEOUT_SECONDS`. In the worst case that is longer than the
-  gateway's `GAME_SERVICE_TIMEOUT_SECONDS`; the gateway then answers 504 while the game service
-  finishes. Measured median for a whole question is 1.4 seconds. One overall deadline per
-  question in the game service would close the gap and is not built yet.
+- `LLM_DEADLINE_SECONDS` (game service) must stay below `GAME_SERVICE_TIMEOUT_SECONDS`
+  (gateway). Nothing checks this across the two services; it is a comment in `.env.example`.
+- A model call that is cut off by the deadline is recorded with zero tokens. The provider may
+  still charge for it, so the cost log can run slightly under the real bill.
 
 ## Players
 
