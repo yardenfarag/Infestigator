@@ -159,10 +159,21 @@ services:
       REDIS_TIMEOUT_SECONDS: ${REDIS_TIMEOUT_SECONDS:?set REDIS_TIMEOUT_SECONDS in .env}
       GATEWAY_RATE_LIMIT_PER_MINUTE: ${GATEWAY_RATE_LIMIT_PER_MINUTE:?set GATEWAY_RATE_LIMIT_PER_MINUTE in .env}
       GATEWAY_RATE_LIMIT_BURST: ${GATEWAY_RATE_LIMIT_BURST:?set GATEWAY_RATE_LIMIT_BURST in .env}
+      GATEWAY_QUESTION_RATE_LIMIT_PER_MINUTE: ${GATEWAY_QUESTION_RATE_LIMIT_PER_MINUTE:?set GATEWAY_QUESTION_RATE_LIMIT_PER_MINUTE in .env}
+      GATEWAY_QUESTION_RATE_LIMIT_BURST: ${GATEWAY_QUESTION_RATE_LIMIT_BURST:?set GATEWAY_QUESTION_RATE_LIMIT_BURST in .env}
+      # Inside Docker's network the game service is reached by its service name, so
+      # GAME_SERVICE_URL from .env is only used outside Docker.
+      GAME_SERVICE_URL: http://game:${GAME_PORT:?set GAME_PORT in .env}
+      GAME_SERVICE_TIMEOUT_SECONDS: ${GAME_SERVICE_TIMEOUT_SECONDS:?set GAME_SERVICE_TIMEOUT_SECONDS in .env}
     ports:
       - "${GATEWAY_PORT:?set GATEWAY_PORT in .env}:8000"
     depends_on:
       redis:
+        condition: service_healthy
+      # The gateway starts without the game service and answers 503 for game routes while it
+      # is away. Waiting for it here just makes "docker compose up gateway" bring up a stack
+      # that can play.
+      game:
         condition: service_healthy
     # Docker waits this long after SIGTERM before killing the container. It must be longer than
     # the gateway's own graceful shutdown time (20 seconds) so in-flight requests can finish.

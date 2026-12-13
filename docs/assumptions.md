@@ -43,6 +43,18 @@ Things this project takes for granted, and limits of its data. Update when one s
   MLLP, a thin framing protocol on top of TCP. The parsing, validation and mapping are the same.
 - Messages use HL7 version 2.5.1 and map to FHIR R4.
 
+## Limits and timeouts
+
+- The typed-question limit is per game session. One client can start many sessions, so what
+  finally caps a single client is the per-client limit (180 requests a minute) together with the
+  token budget of each session. Measured on 2026-12-13 a typed question costs about a hundredth
+  of a cent, so the worst case for one client is a few cents a minute.
+- A typed question can take up to six model calls (four routing steps, two patient tries), each
+  with its own timeout of `LLM_TIMEOUT_SECONDS`. In the worst case that is longer than the
+  gateway's `GAME_SERVICE_TIMEOUT_SECONDS`; the gateway then answers 504 while the game service
+  finishes. Measured median for a whole question is 1.4 seconds. One overall deadline per
+  question in the game service would close the gap and is not built yet.
+
 ## Players
 
 - Sessions are anonymous. There are no accounts and no personal data about players.
