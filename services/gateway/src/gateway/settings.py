@@ -30,3 +30,15 @@ class GatewaySettings(BaseSettings):
     gateway_rate_limit_burst: int = Field(
         gt=0, description="Requests one client may make at once before being slowed down."
     )
+    gateway_question_rate_limit_per_minute: int = Field(
+        gt=0, description="Typed questions per minute one game session may ask on average."
+    )
+    gateway_question_rate_limit_burst: int = Field(
+        gt=0, description="Typed questions one game session may ask back to back."
+    )
+    game_service_url: str = Field(
+        pattern=r"^https?://", description="Base URL of the game service, without a path."
+    )
+    game_service_timeout_seconds: float = Field(
+        gt=0, description="Longest time to wait for the game service to answer one request."
+    )

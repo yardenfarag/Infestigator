@@ -443,6 +443,7 @@ version = "0.1.0"
 source = { editable = "services/gateway" }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "infestigator-common" },
     { name = "pydantic-settings" },
     { name = "redis" },
@@ -453,6 +454,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "httpx2", specifier = ">=2.18.1" },
     { name = "infestigator-common", editable = "packages/common" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "redis", specifier = ">=8.2.0" },

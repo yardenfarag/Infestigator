@@ -8,10 +8,10 @@ The game is the fun face. Underneath is a production-style healthcare backend: P
 microservices, a message queue, durable workflows, HL7v2 and FHIR, observability, and guarded use
 of language models. All patient data is synthetic.
 
-> Status: step 2 of 8, in progress. The infrastructure, the shared message contracts, the gateway
-> skeleton, the game content (as unverified drafts), the game service and its two language-model
-> agents exist. A game cannot be played yet: the rules in `services/game/src/game/rules.py` are
-> still to be written, and the gateway does not forward to the game service yet.
+> Status: step 2 of 8, in progress. The infrastructure, the shared message contracts, the game
+> content (as unverified drafts), the game service with its two language-model agents, and the
+> gateway in front of it exist. A game cannot be played yet: the rules in
+> `services/game/src/game/rules.py` are still to be written.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ Built so far: `gateway`, Redis rate limiting, and the infrastructure containers.
 
 | Path | What it is |
 |---|---|
-| `services/gateway` | Public REST API: correlation IDs, rate limiting, validation, health checks |
+| `services/gateway` | Public REST API: forwards game requests to the game service, with correlation IDs, rate limiting and health checks |
 | `services/game` | Game service: sessions, cards, typed questions, guesses and treatment in Postgres; the patient and game-master agents with their guardrails |
 | `content/` | The game's content as YAML: 50 diagnoses, the action cards, treatments and the cases |
 | `packages/contracts` | The messages services send each other, as versioned Pydantic models |
@@ -81,6 +81,15 @@ curl -i http://localhost:8000/api/v1/ping
 
 The response carries an `X-Correlation-ID` header. Send more than 20 requests at once and you get
 `429 Too Many Requests` with a `Retry-After` header.
+
+Game requests go through the gateway to the game service, for example the diagnosis search:
+
+```sh
+curl -i "http://localhost:8000/api/v1/diagnoses?q=gia"
+```
+
+The other game routes are listed at http://localhost:8000/docs. They answer once the game rules
+are written.
 
 Stop everything with `docker compose down`. Add `-v` to also delete the stored data.
 

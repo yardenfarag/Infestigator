@@ -295,6 +295,29 @@ Open items are listed at the end and move up once agreed.
 - **Facts only reachable by typing:** today every fact a typed question can reach is also on a
   card. Should some facts be reachable only by asking in your own words, to reward typing?
 
+Proposed in the step 2 (d) pull request, waiting for Yarden's OK:
+
+- **The gateway forwards, the game service decides.** Seven game routes under `/api/v1` are
+  handed to the game service and its answer, error answers included, is handed back unchanged.
+  The gateway does not copy the game's request rules: what a valid move is stays written in one
+  place. The gateway checks only what it can know on its own: the rate limits, that a session id
+  is a UUID, and that a body is at most 4 KB.
+- **A fixed list of routes, not an open proxy.** Only the seven listed routes exist. Only three
+  request headers travel on (`Authorization`, `Idempotency-Key`, `Content-Type`) plus the
+  correlation ID, and only `Retry-After` and `WWW-Authenticate` travel back.
+- **Typed questions: 6 a minute on average per game session, 3 back to back.** The agreed limit
+  is the 6; the burst of 3 is new. Past it the gateway answers 429 `question_rate_limited` and
+  the cards still work. The bucket is the same Redis token bucket as the per-client limit.
+- **When the game service is in trouble:** unreachable is 503 `dependency_unavailable`, no answer
+  within `GAME_SERVICE_TIMEOUT_SECONDS` (30) is 504 `upstream_timeout`, and an answer that is not
+  JSON is 502 `bad_gateway` and never shown to the browser. After a 504 the move may still have
+  been played; sending it again with the same `Idempotency-Key` returns it without playing twice.
+- **The gateway's readiness does not depend on the game service.** `/readyz` checks Redis only.
+  If the game service is down, game routes answer 503 one by one and `/api/v1/ping` still works.
+- **`/api/v1/ping` stays** as a route that answers without the game service.
+- **The HTTP client's own per-request log lines are switched off** in every service. Our own log
+  lines already record each call.
+
 ## Accepted with their pull requests
 
 Introduced in step 2 (c), approved on 2026-12-13:
