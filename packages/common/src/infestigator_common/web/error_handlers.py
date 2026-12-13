@@ -55,7 +55,8 @@ def error_response(
         # Usually the middleware adds this header. Unhandled errors bypass the middleware's
         # response hook, so it is set here as well.
         response_headers[CORRELATION_HEADER] = correlation_id
-    return JSONResponse({"error": error}, status_code=status_code, headers=response_headers)
+    # int(): callers may pass an HTTPStatus member; the response and the request log want a number.
+    return JSONResponse({"error": error}, status_code=int(status_code), headers=response_headers)
 
 
 async def _handle_http_exception(_request: Request, exc: Exception) -> JSONResponse:

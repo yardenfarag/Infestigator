@@ -19,6 +19,24 @@ Things this project takes for granted, and limits of its data. Update when one s
 - The diagnosis list is a game list, not a classification: it mixes species of very different
   importance and leaves out many human parasites.
 
+## Language models
+
+- The pattern screen on typed questions is a list of known phrasings. It stops the obvious tricks
+  cheaply and will miss new ones. The game-master and the output check stand behind it.
+- The output check knows the names in the diagnosis catalog. A reply that hints without naming
+  ("some kind of worm") passes. The patient agent is never told the diagnosis, which is what
+  actually keeps the secret.
+- Nothing checks that the patient sticks to the facts. In the evaluation several models added
+  small inventions, such as a name for the kitten. The prompt forbids it; no code enforces it.
+- Two patients' "voice" descriptions contain a clue (a new kitten, kindergarten children), so
+  those patients mention it in almost every answer. Yarden accepted this on 2026-12-13.
+- The evaluation is small (85 examples, English only) and was written by Claude, a relative of
+  one candidate. It separates models that work from models that do not. Differences of a few
+  percent between good models are noise.
+- Prices, speeds and model behaviour were measured through OpenRouter on 2026-12-13 and will
+  change. Three candidates refuse to switch thinking off; that too may change.
+- Token counts and prices are the ones OpenRouter reports. A failed call counts as zero tokens.
+
 ## Integration
 
 - HL7v2 messages travel inside RabbitMQ messages. Real hospital systems usually send HL7v2 over

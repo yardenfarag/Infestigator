@@ -7,12 +7,14 @@ SQL and no HTTP. The rules themselves live in ``rules.py``.
 
 import random
 from collections.abc import Callable, Sequence
+from typing import Final
 from uuid import UUID, uuid4
 
 import structlog
 from infestigator_common import get_correlation_id
 
 from game import rules
+from game.agents.narrator import Narrator
 from game.content import ActionKind, ActionResult, Case, Content
 from game.domain import (
     Change,
@@ -35,6 +37,9 @@ CasePicker = Callable[[Sequence[Case]], Case]
 
 _ENDED = (GameStatus.WON, GameStatus.LOST)
 
+QUESTION_CHOICE: Final = "question"
+"""What is stored as the choice of a typed question. The text itself is in the move's result."""
+
 
 class GameService:
     """Runs games."""
@@ -44,12 +49,14 @@ class GameService:
         content: Content,
         store: SessionStore,
         labs: LabResults,
+        narrator: Narrator,
         pick_case: CasePicker = random.choice,
     ) -> None:
-        """Wire the service to its content, its storage and its source of lab results."""
+        """Wire the service to its content, storage, lab results and agents."""
         self._content = content
         self._store = store
         self._labs = labs
+        self._narrator = narrator
         self._pick_case = pick_case
 
     @property
@@ -119,17 +126,30 @@ class GameService:
         if action is None:
             raise UnknownChoiceError(f"There is no action card '{action_id}'.")
 
+        spoken: str | None = None
+        if action.kind is ActionKind.INTERVIEW:
+            # A model call takes seconds, so it happens before the transaction below, not
+            # inside it: a database row must not stay locked while we wait for a model.
+            # The checks here are repeated inside the transaction, which has the final say.
+            session = await self.get(session_id, token)
+            if _is_replay(session, MoveKind.ACTION, action_id, idempotency_key):
+                return session
+            rules.after_action(session.state)
+            fact = self._content.result_for(session.case_slug, action_id).text
+            spoken = await self._narrator.patient_line(session, action.label, [fact])
+
         def decide(session: GameSession) -> Change | None:
             """Play the card on the session as it is right now."""
             _check_token(session, token)
             if _is_replay(session, MoveKind.ACTION, action_id, idempotency_key):
                 return None
             state = rules.after_action(session.state)
-            result = (
-                self._labs.result(session.case_slug, action_id)
-                if action.kind is ActionKind.LAB
-                else self._content.result_for(session.case_slug, action_id)
-            )
+            if spoken is not None:
+                result = ActionResult(text=spoken)
+            elif action.kind is ActionKind.LAB:
+                result = self._labs.result(session.case_slug, action_id)
+            else:
+                result = self._content.result_for(session.case_slug, action_id)
             return Change(
                 state=state,
                 score=None,
@@ -138,6 +158,55 @@ class GameService:
                     kind=MoveKind.ACTION,
                     choice_id=action_id,
                     result=_as_stored(result),
+                    idempotency_key=idempotency_key,
+                ),
+            )
+
+        return await self._store.update(session_id, decide)
+
+    async def ask(
+        self, session_id: UUID, token: str, question: str, idempotency_key: str | None = None
+    ) -> GameSession:
+        """Ask the patient a typed question. It takes the place of an action card this round.
+
+        A refused question (one that asks for the answer, for example) still uses the round:
+        the patient answers with a fixed line and no facts.
+
+        Raises:
+            SessionNotFoundError: There is no such session.
+            InvalidTokenError: The token does not belong to the session.
+            RuleViolationError: The rules do not allow a card or question right now.
+            LlmUnavailableError: No language model answered. The round is not used.
+            BudgetExhaustedError: The session has used its token budget. The round is not used.
+            IdempotencyConflictError: The idempotency key was used for a different move.
+            BoundaryError: The database call failed.
+        """
+        # As for interview cards: the slow model calls come first, the transaction after.
+        session = await self.get(session_id, token)
+        if _is_replay(session, MoveKind.QUESTION, QUESTION_CHOICE, idempotency_key, question):
+            return session
+        rules.after_action(session.state)
+        answer = await self._narrator.answer_question(session, question)
+
+        def decide(session: GameSession) -> Change | None:
+            """Store the question and its answer on the session as it is right now."""
+            _check_token(session, token)
+            if _is_replay(session, MoveKind.QUESTION, QUESTION_CHOICE, idempotency_key, question):
+                return None
+            state = rules.after_action(session.state)
+            return Change(
+                state=state,
+                score=None,
+                move=Move(
+                    round=state.round,
+                    kind=MoveKind.QUESTION,
+                    choice_id=QUESTION_CHOICE,
+                    result={
+                        "question": question,
+                        "text": answer.text,
+                        "topics": list(answer.topics),
+                        "refusal": answer.refusal.value if answer.refusal else None,
+                    },
                     idempotency_key=idempotency_key,
                 ),
             )
@@ -233,13 +302,17 @@ def _check_token(session: GameSession, token: str) -> None:
 
 
 def _is_replay(
-    session: GameSession, kind: MoveKind, choice_id: str, idempotency_key: str | None
+    session: GameSession,
+    kind: MoveKind,
+    choice_id: str,
+    idempotency_key: str | None,
+    question: str | None = None,
 ) -> bool:
     """Return whether this exact move was already stored under the same idempotency key.
 
     A client that got no answer (a timeout, a dropped connection) sends the request again with
     the same key. The move must then not be played a second time: the caller returns the session
-    as it is.
+    as it is. For a typed question, "the same move" also means the same question text.
 
     Raises:
         IdempotencyConflictError: The key was used before, for a different move.
@@ -249,7 +322,8 @@ def _is_replay(
     earlier = next((m for m in session.moves if m.idempotency_key == idempotency_key), None)
     if earlier is None:
         return False
-    if (earlier.kind, earlier.choice_id) != (kind, choice_id):
+    same_move = (earlier.kind, earlier.choice_id) == (kind, choice_id)
+    if not same_move or earlier.result.get("question") != question:
         raise IdempotencyConflictError(idempotency_key)
     return True
 

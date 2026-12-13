@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from game.db.engine import create_engine
-from game.db.migrate import upgrade_to_head
+from game.db.migrate import alembic_config, upgrade_to_head
 from game.db.tables import SCHEMA, Base
 from sqlalchemy import Connection, text
 
@@ -67,4 +68,5 @@ def test_upgrading_twice_changes_nothing(postgres_url: str) -> None:
         ).scalar_one(),
     )
 
-    assert revision == "0001"
+    newest = ScriptDirectory.from_config(alembic_config(postgres_url, 10.0)).get_current_head()
+    assert revision == newest

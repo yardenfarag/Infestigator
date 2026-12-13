@@ -48,6 +48,15 @@ class ActionMoveView(View):
     illustration: str | None
 
 
+class QuestionMoveView(View):
+    """A question the player typed, and what the patient answered."""
+
+    round: int
+    question: str
+    text: str
+    refused: bool
+
+
 class GuessView(View):
     """A diagnosis the player guessed, and whether it was right."""
 
@@ -103,6 +112,7 @@ class SessionView(View):
     intake: tuple[str, ...]
     cards: tuple[CardView, ...]
     actions: tuple[ActionMoveView, ...]
+    questions: tuple[QuestionMoveView, ...]
     guesses: tuple[GuessView, ...]
     treatment_cards: tuple[TreatmentCardView, ...] | None
     outcome: OutcomeView | None
@@ -153,6 +163,7 @@ def session_view(content: Content, session: GameSession) -> SessionView:
         intake=case.intake,
         cards=tuple(CardView(id=a.id, kind=a.kind, label=a.label) for a in content.actions),
         actions=_action_moves(content, session),
+        questions=_questions(session),
         guesses=_guesses(content, session),
         treatment_cards=treatment_cards,
         outcome=_outcome(content, session),
@@ -190,6 +201,20 @@ def _action_moves(content: Content, session: GameSession) -> tuple[ActionMoveVie
             )
         )
     return tuple(views)
+
+
+def _questions(session: GameSession) -> tuple[QuestionMoveView, ...]:
+    """List the typed questions asked so far, with the patient's answers."""
+    return tuple(
+        QuestionMoveView(
+            round=move.round,
+            question=move.result["question"],
+            text=move.result["text"],
+            refused=move.result["refusal"] is not None,
+        )
+        for move in session.moves
+        if move.kind is MoveKind.QUESTION
+    )
 
 
 def _guesses(content: Content, session: GameSession) -> tuple[GuessView, ...]:

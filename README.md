@@ -9,9 +9,9 @@ microservices, a message queue, durable workflows, HL7v2 and FHIR, observability
 of language models. All patient data is synthetic.
 
 > Status: step 2 of 8, in progress. The infrastructure, the shared message contracts, the gateway
-> skeleton, the game content (as unverified drafts) and the game service exist. A game cannot be
-> played yet: the rules in `services/game/src/game/rules.py` are still to be written, and the
-> gateway does not forward to the game service yet.
+> skeleton, the game content (as unverified drafts), the game service and its two language-model
+> agents exist. A game cannot be played yet: the rules in `services/game/src/game/rules.py` are
+> still to be written, and the gateway does not forward to the game service yet.
 
 ## Architecture
 
@@ -41,7 +41,7 @@ Built so far: `gateway`, Redis rate limiting, and the infrastructure containers.
 | Path | What it is |
 |---|---|
 | `services/gateway` | Public REST API: correlation IDs, rate limiting, validation, health checks |
-| `services/game` | Game service: sessions, action cards, guesses and treatment, stored in Postgres |
+| `services/game` | Game service: sessions, cards, typed questions, guesses and treatment in Postgres; the patient and game-master agents with their guardrails |
 | `content/` | The game's content as YAML: 50 diagnoses, the action cards, treatments and the cases |
 | `packages/contracts` | The messages services send each other, as versioned Pydantic models |
 | `packages/common` | Code every service shares: boundary errors, JSON logging, correlation IDs |
@@ -83,6 +83,20 @@ The response carries an `X-Correlation-ID` header. Send more than 20 requests at
 `429 Too Many Requests` with a `Retry-After` header.
 
 Stop everything with `docker compose down`. Add `-v` to also delete the stored data.
+
+### Language models
+
+The game works without a language model: interview cards then show the plain case facts and the
+question box is switched off. To hear the patient talk, put an [OpenRouter](https://openrouter.ai)
+key in `.env` as `OPENROUTER_API_KEY`. One game may use at most `SESSION_TOKEN_BUDGET` tokens.
+
+Which model plays which role is set in one file, `services/game/src/game/llm/models.py`. Before
+changing it, compare the candidates on the game's own prompts (this makes paid calls, about 1 to
+4 cents per model, and stops at `--max-cost`):
+
+```sh
+uv run python scripts/eval_agents.py --max-cost 0.50
+```
 
 ## Run the tests
 
